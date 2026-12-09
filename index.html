@@ -1476,15 +1476,23 @@
   button.rc-ex-name.open svg{transform:rotate(-90deg);}
   button.rc-ex-name:active{opacity:.6;}
   .rc-nw{white-space:nowrap;}
-  .rc-izq .rc-toggle{margin-top:6px;}
+  /* v116 (Carlos) — sin «Ver detalles»: tocar la etiqueta (lápiz) abre
+     peso, repeticiones y series; «Técnica» y «Progreso» siempre a la vista,
+     debajo del ejercicio. */
+  button.rc-dosis{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;padding:6px 11px;min-height:34px;}
+  button.rc-dosis:active{opacity:.6;}
+  .rc-sub.abierto button.rc-dosis{background:var(--accent);color:var(--ink);border-color:var(--accent);}
+  .rc-lapiz{flex-shrink:0;opacity:.85;}
+  .rc-acc{display:flex;gap:6px;margin-top:8px;margin-left:-8px;}
+  .rc-ico{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:6px 8px;background:none;border:none;border-radius:8px;color:var(--text-dim);font-family:'Archivo',sans-serif;font-size:12.5px;font-weight:700;cursor:pointer;}
+  .rc-ico svg{color:var(--accent);}
+  .rc-ico:active{background:var(--panel-2);}
+  .rc-listo{display:flex;justify-content:flex-end;margin-top:12px;}
+  .rc-listo .rt-btn{padding:9px 22px;font-size:13px;}
   .rc-lado{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex-shrink:0;}
   .rc-lado .rt-check{margin-top:0;font-size:13px;padding:7px 11px 7px 8px;}
   .rc-ex-name{font-family:'Archivo',sans-serif;font-size:17px;font-weight:800;line-height:1.25;color:var(--text);}
   .rt-row.done .rc-ex-name{color:var(--text-dim);}
-  .rc-toggle{display:flex;align-items:center;justify-content:flex-end;gap:4px;width:auto;margin:0;padding:8px 0;background:none;border:none;color:var(--text-dim);font-family:'Archivo',sans-serif;font-size:13px;font-weight:700;letter-spacing:.2px;cursor:pointer;}
-  .rc-toggle svg{width:18px;height:18px;transform:rotate(90deg);transition:transform .2s ease;}
-  .rc-sub.abierto .rc-toggle svg{transform:rotate(-90deg);}
-  .rc-toggle:active{opacity:.6;}
   .rc-body[hidden]{display:none;}
   .rc-alt .rt-alt-panel{position:static;}
   .rc-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;}
@@ -1492,8 +1500,6 @@
   .rc-lbl{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--text-dim);}
   .rc-num .rt-in{width:100%;max-width:96px;font-size:18px;padding:9px 4px;}
   .rc-num .rt-na{padding:9px 0;}
-  .rc-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;}
-  .rc-btns .rt-btn{justify-content:center;font-size:13px;padding:9px 10px;}
   .rt-row.done .rt-check{background:#1B7A3D;border-color:#1B7A3D;color:#fff;}
   .rt-row.done .rt-check-box{border-color:#fff;}
   .rt-row.done .rt-sub-name{color:var(--text-dim);}
@@ -5116,7 +5122,7 @@ const workData = {}; // subId::ejercicio -> { peso, series, reps }
 // v107 — Se entra con el login de Supabase (decisión de Carlos, 21 oct): la
 // librería guarda la sesión en el móvil y la renueva sola; cada llamada lleva
 // esa sesión y la base reconoce a la persona por su cuenta (auth.uid()).
-const APP_VERSION = 115;
+const APP_VERSION = 116;
 const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
 const API_URL = SUPABASE_URL + '/rest/v1/rpc/';
 const API_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
@@ -6635,6 +6641,7 @@ function exConFlecha(ex){
   const i = ex.lastIndexOf(' ');
   return `${i > 0 ? ex.slice(0, i + 1) : ''}<span class="rc-nw">${ex.slice(i + 1)}${rtChevron}</span>`;
 }
+const rcLapiz = `<svg class="rc-lapiz" viewBox="0 0 24 24" width="13" height="13" fill="none" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 function execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone){
   const abierto = execAbiertos.has(sub.id);
   return `
@@ -6643,10 +6650,13 @@ function execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone
       <div class="rc-ex-line">
         <div class="rc-izq">
           <button class="rc-ex-name ${isOpen ? 'open' : ''}" data-toggle="${sub.id}" aria-expanded="${isOpen}" aria-label="${ex}. Cambiar ejercicio">${exConFlecha(ex)}</button>
-          <button class="rc-toggle" data-expand="${sub.id}" aria-expanded="${abierto}"><span>${abierto ? 'Ocultar detalles' : 'Ver detalles'}</span>${rtChevron}</button>
+          <div class="rc-acc">
+            <button class="rc-ico" data-watch="${sub.id}">${rtPlaySvg}<span>Técnica</span></button>
+            <button class="rc-ico" data-prog="${sub.id}">${rtChartSvg}<span>Progreso</span></button>
+          </div>
         </div>
         <div class="rc-lado">
-          <span class="rc-dosis" aria-label="${dosisLabel(series, reps, isTime, guide.noPeso ? '' : peso)}">${dosisTxt(series, reps, isTime, guide.noPeso ? '' : peso)}</span>
+          <button class="rc-dosis" data-expand="${sub.id}" aria-expanded="${abierto}" aria-label="${dosisLabel(series, reps, isTime, guide.noPeso ? '' : peso)}. Editar"><span class="rc-dosis-txt">${dosisTxt(series, reps, isTime, guide.noPeso ? '' : peso)}</span>${rcLapiz}</button>
           <button class="rt-check" data-done="${sub.id}"><span class="rt-check-box">${isDone ? EXEC_CHECK_SVG : ''}</span><span class="rt-check-label">Hecho</span></button>
         </div>
       </div>
@@ -6659,10 +6669,7 @@ function execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone
         <label class="rc-num"><span class="rc-lbl">${isTime ? 'Segundos' : 'Repeticiones'}</span><input class="rt-in" data-f="reps" type="text" inputmode="numeric" value="${reps}"></label>
         <label class="rc-num"><span class="rc-lbl">Series</span><input class="rt-in" data-f="series" type="text" inputmode="numeric" value="${series}"></label>
       </div>
-      <div class="rc-btns">
-        <button class="rt-btn" data-watch="${sub.id}">${rtPlaySvg}Ver ejecución</button>
-        <button class="rt-btn" data-prog="${sub.id}">${rtChartSvg}Progreso</button>
-      </div>
+      <div class="rc-listo"><button class="rt-btn" data-expand="${sub.id}">Listo</button></div>
       </div>
     </div>`;
 }
@@ -6721,8 +6728,8 @@ function wireRoutineTable(container, mode){
       if(abrir) execAbiertos.add(id); else execAbiertos.delete(id);
       card.classList.toggle('abierto', abrir);
       card.querySelector('.rc-body').hidden = !abrir;
-      btn.setAttribute('aria-expanded', abrir);
-      btn.querySelector('span').textContent = abrir ? 'Ocultar detalles' : 'Ver detalles';
+      const tag = card.querySelector('.rc-dosis');
+      if(tag) tag.setAttribute('aria-expanded', abrir);
     });
   });
 
@@ -6790,8 +6797,8 @@ function wireRoutineTable(container, mode){
       if(dosis){
         const isTime = !!guide.repsLabel;
         const p = guide.noPeso ? '' : peso;
-        dosis.textContent = dosisTxt(series, reps, isTime, p);
-        dosis.setAttribute('aria-label', dosisLabel(series, reps, isTime, p));
+        dosis.querySelector('.rc-dosis-txt').textContent = dosisTxt(series, reps, isTime, p);
+        dosis.setAttribute('aria-label', dosisLabel(series, reps, isTime, p) + '. Editar');
       }
       persistState(true);
       // En el entreno: aviso de récord si el peso supera el de antes de empezar.
