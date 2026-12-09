@@ -1446,6 +1446,10 @@
   .rt-muscle.rc-title{font-size:14px;padding:12px 16px;border-bottom:1px solid var(--line);}
   .rc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
   .rc-head .rt-sub-name{font-size:16px;}
+  /* v114 (Carlos) — series × repeticiones al lado del nombre («4 × 12»; con
+     tiempo, «3 × 30 s»): la forma habitual de escribirlo en el gimnasio. */
+  .rc-name-line{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;}
+  .rc-dosis{display:inline-block;font-family:'Archivo',sans-serif;font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.2px;white-space:nowrap;color:var(--accent);background:color-mix(in srgb, var(--accent) 12%, transparent);border:1px solid color-mix(in srgb, var(--accent) 35%, transparent);border-radius:999px;padding:2px 9px;line-height:1.4;}
   .rc-head .rt-sub-lay{font-size:12.5px;}
   .rc-head .rt-check{margin-top:0;flex-shrink:0;font-size:13px;padding:7px 11px 7px 8px;}
   .rc-sub .rt-ex{flex-direction:row;align-items:center;gap:6px;margin-top:10px;font-size:15px;}
@@ -6594,13 +6598,14 @@ function execAltsHtml(sub, ex){
           </div>
         </div>`;
 }
+function dosisTxt(series, reps, isTime){ return `${series} × ${reps}${isTime ? ' s' : ''}`; }
 function execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone){
   const abierto = execAbiertos.has(sub.id);
   return `
     <div class="rc-sub rt-row ${isOpen ? 'open' : ''} ${isDone ? 'done' : ''} ${abierto ? 'abierto' : ''}" data-sub="${sub.id}" data-ex="${ex}">
       <div class="rc-head">
         <div>
-          <span class="rt-sub-name">${sub.name}</span>
+          <div class="rc-name-line"><span class="rt-sub-name">${sub.name}</span><span class="rc-dosis" aria-label="${series} series de ${reps} ${isTime ? 'segundos' : 'repeticiones'}">${dosisTxt(series, reps, isTime)}</span></div>
           <span class="rt-sub-lay">${sub.lay || ''}</span>
         </div>
         <button class="rt-check" data-done="${sub.id}"><span class="rt-check-box">${isDone ? EXEC_CHECK_SVG : ''}</span><span class="rt-check-label">Hecho</span></button>
@@ -6743,6 +6748,12 @@ function wireRoutineTable(container, mode){
       const reps = toInt(get('reps'), rtFirstNum(prev.reps != null ? prev.reps : guide.reps, 10));
       const series = toInt(get('series'), rtFirstNum(prev.series != null ? prev.series : guide.series, 3));
       workData[key] = { peso, series: String(series), reps: String(reps) };
+      const dosis = tr.querySelector('.rc-dosis');
+      if(dosis){
+        const isTime = !!guide.repsLabel;
+        dosis.textContent = dosisTxt(series, reps, isTime);
+        dosis.setAttribute('aria-label', `${series} series de ${reps} ${isTime ? 'segundos' : 'repeticiones'}`);
+      }
       persistState(true);
       // En el entreno: aviso de récord si el peso supera el de antes de empezar.
       if(isExec && peso != null){
