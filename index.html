@@ -1487,6 +1487,16 @@
   .rc-ico{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:6px 8px;background:none;border:none;border-radius:8px;color:var(--text-dim);font-family:'Archivo',sans-serif;font-size:12.5px;font-weight:700;cursor:pointer;}
   .rc-ico svg{color:var(--accent);}
   .rc-ico:active{background:var(--panel-2);}
+  /* v117 — rutina de casa y «Tu rutina» en tarjetas */
+  .rc-dosis.rc-meta{white-space:normal;text-align:center;max-width:112px;border-radius:12px;padding:4px 10px;font-size:12px;line-height:1.3;}
+  .rc-ico{white-space:nowrap;}
+  .rc-acc{flex-wrap:wrap;}
+  .rc-como svg{transition:transform .2s ease;}
+  .rc-como.open svg{transform:rotate(180deg);}
+  .rc-how{font-size:13px;line-height:1.55;color:var(--text-dim);margin-top:8px;padding:10px 12px;background:var(--panel-2);border-radius:10px;}
+  .rc-sub.off .rc-ex-name{color:var(--text-dim);font-weight:700;font-size:15px;}
+  .rc-sub.off .rc-ctx{opacity:.7;}
+  .rc-lado .rt-opt{margin-top:0;}
   .rc-listo{display:flex;justify-content:flex-end;margin-top:12px;}
   .rc-listo .rt-btn{padding:9px 22px;font-size:13px;}
   .rc-lado{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex-shrink:0;}
@@ -3374,6 +3384,8 @@ let lastSessionSummary = null;
 let doneThisSession = new Set();
 // v114 — sub-músculos abiertos en «Entreno de hoy» (al empezar, todos cerrados).
 let execAbiertos = new Set();
+// v117 — lo mismo en «Tu rutina».
+let rutinaAbiertos = new Set();
 // Respaldo DURABLE (en Supabase, no solo en este celular) de qué se marcó
 // "Hecho" en el día que está en curso ahora mismo — { accent, ids }. Sin
 // esto, salir de la ejecución hacia CUALQUIER otra pantalla (Inicio, el
@@ -5122,7 +5134,7 @@ const workData = {}; // subId::ejercicio -> { peso, series, reps }
 // v107 — Se entra con el login de Supabase (decisión de Carlos, 21 oct): la
 // librería guarda la sesión en el móvil y la renueva sola; cada llamada lleva
 // esa sesión y la base reconoce a la persona por su cuenta (auth.uid()).
-const APP_VERSION = 116;
+const APP_VERSION = 117;
 const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
 const API_URL = SUPABASE_URL + '/rest/v1/rpc/';
 const API_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
@@ -6550,6 +6562,8 @@ function rtFirstNum(val, fallback){
 // v82 — mode 'exec' = pantalla "Entreno de hoy": misma tabla, pero sin
 // "Quitar" y con el check de "Hecho" debajo del ejercicio.
 let openExecAltSub = null; // sub-músculo con las alternativas abiertas en el entreno
+// v117 — «Entreno de hoy» y «Tu rutina» usan la misma tarjeta (antes, «Tu
+// rutina» era una tabla que había que deslizar).
 function routineTableRowHtml(sub, mode){
   const isExec = mode === 'exec';
   const included = isExec ? true : isSubIncluded(sub);
@@ -6561,52 +6575,8 @@ function routineTableRowHtml(sub, mode){
   const series = rtFirstNum(w.series != null ? w.series : guide.series, 3);
   const isTime = !!guide.repsLabel;
   const isOpen = included && (isExec ? openExecAltSub : openRoutineSub) === sub.id;
-  const dis = included ? '' : 'disabled';
   const isDone = isExec && doneThisSession.has(sub.id);
-
-  const exCell = isExec
-    ? `<button class="rt-ex ${isOpen ? 'open' : ''}" data-toggle="${sub.id}"><span>${ex}</span>${rtChevron}</button>
-       <button class="rt-check" data-done="${sub.id}"><span class="rt-check-box">${isDone ? EXEC_CHECK_SVG : ''}</span><span class="rt-check-label">Hecho</span></button>`
-    : included
-    ? `<button class="rt-ex ${isOpen ? 'open' : ''}" data-toggle="${sub.id}"><span>${ex}</span>${rtChevron}</button>
-       <button class="rt-opt" data-opt="${sub.id}">Quitar</button>`
-    : `<button class="rt-opt add" data-opt="${sub.id}">+ Añadir a mi rutina</button>`;
-
-  if(isExec) return execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone);
-
-  const row = `
-    <tr class="rt-row ${included ? '' : 'off'} ${isOpen ? 'open' : ''} ${isDone ? 'done' : ''}" data-sub="${sub.id}" data-ex="${ex}">
-      <td class="rt-c1">
-        <span class="rt-sub-name">${sub.name}</span>
-        <span class="rt-sub-lay">${sub.lay || ''}</span>
-      </td>
-      <td class="rt-c2">${exCell}</td>
-      <td class="rt-d">${guide.noPeso
-        ? '<span class="rt-na">—</span>'
-        : `<input class="rt-in" data-f="peso" type="text" inputmode="decimal" placeholder="lb" value="${peso}" ${dis}>`}</td>
-      <td class="rt-d"><input class="rt-in" data-f="reps" type="text" inputmode="numeric" value="${reps}" ${dis}>${isTime ? '<span class="rt-unit">seg</span>' : ''}</td>
-      <td class="rt-d"><input class="rt-in" data-f="series" type="text" inputmode="numeric" value="${series}" ${dis}></td>
-      <td class="rt-d"><button class="rt-btn" data-watch="${sub.id}" ${dis}>${rtPlaySvg}Ver</button></td>
-      <td class="rt-d"><button class="rt-btn" data-prog="${sub.id}" ${dis}>${rtChartSvg}Ver</button></td>
-    </tr>`;
-  if(!isOpen) return row;
-
-  const opts = exercisesFor(sub.muscleName, sub.name);
-  const custom = customExercises[sub.id] || [];
-  const videoBy = {};
-  custom.forEach(c => { videoBy[c.nombre] = c.video_url; });
-  const all = [...opts, ...custom.map(c => c.nombre)];
-  if(ex && !all.includes(ex)) all.unshift(ex);
-  return row + `
-    <tr class="rt-alt-row" data-alt-for="${sub.id}">
-      <td colspan="7">
-        <div class="rt-alt-panel ex-card">
-          <p class="rt-alt-title">Alternativas, de más a menos eficaz</p>
-          ${all.map(name => exOptionRow(sub.id, name, name === ex, videoBy[name])).join('')}
-          ${addExerciseRow(sub.id)}
-        </div>
-      </td>
-    </tr>`;
+  return execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone, mode, included);
 }
 
 // v113 — una tarjeta por sub-músculo en «Entreno de hoy» (sin deslizar).
@@ -6642,8 +6612,20 @@ function exConFlecha(ex){
   return `${i > 0 ? ex.slice(0, i + 1) : ''}<span class="rc-nw">${ex.slice(i + 1)}${rtChevron}</span>`;
 }
 const rcLapiz = `<svg class="rc-lapiz" viewBox="0 0 24 24" width="13" height="13" fill="none" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-function execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone){
-  const abierto = execAbiertos.has(sub.id);
+function execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone, mode, included){
+  const isExec = mode === 'exec';
+  if(included === false) return `
+    <div class="rc-sub rt-row off" data-sub="${sub.id}" data-ex="${ex}">
+      <p class="rc-ctx"><span class="rc-ctx-sub">${sub.name}</span>${sub.lay ? ` · ${sub.lay}` : ''}</p>
+      <div class="rc-ex-line">
+        <div class="rc-izq"><span class="rc-ex-name">${ex}</span></div>
+        <div class="rc-lado"><button class="rt-opt add" data-opt="${sub.id}">+ Añadir a mi rutina</button></div>
+      </div>
+    </div>`;
+  const abierto = (isExec ? execAbiertos : rutinaAbiertos).has(sub.id);
+  const accion = isExec
+    ? `<button class="rt-check" data-done="${sub.id}"><span class="rt-check-box">${isDone ? EXEC_CHECK_SVG : ''}</span><span class="rt-check-label">Hecho</span></button>`
+    : `<button class="rt-opt" data-opt="${sub.id}">Quitar</button>`;
   return `
     <div class="rc-sub rt-row ${isOpen ? 'open' : ''} ${isDone ? 'done' : ''} ${abierto ? 'abierto' : ''}" data-sub="${sub.id}" data-ex="${ex}">
       <p class="rc-ctx"><span class="rc-ctx-sub">${sub.name}</span>${sub.lay ? ` · ${sub.lay}` : ''}</p>
@@ -6657,7 +6639,7 @@ function execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone
         </div>
         <div class="rc-lado">
           <button class="rc-dosis" data-expand="${sub.id}" aria-expanded="${abierto}" aria-label="${dosisLabel(series, reps, isTime, guide.noPeso ? '' : peso)}. Editar"><span class="rc-dosis-txt">${dosisTxt(series, reps, isTime, guide.noPeso ? '' : peso)}</span>${rcLapiz}</button>
-          <button class="rt-check" data-done="${sub.id}"><span class="rt-check-box">${isDone ? EXEC_CHECK_SVG : ''}</span><span class="rt-check-label">Hecho</span></button>
+          ${accion}
         </div>
       </div>
       ${isOpen ? execAltsHtml(sub, ex) : ''}
@@ -6676,24 +6658,10 @@ function execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone
 
 function routineGroupHtml(m, mode){
   const rows = m.subs.map(s => SUB_INDEX[s.id]).filter(Boolean).map(s => routineTableRowHtml(s, mode)).join('');
-  if(mode === 'exec') return `
+  return `
     <div class="rt-group">
       <p class="rt-muscle rc-title">${m.name}</p>
       ${rows}
-    </div>`;
-  return `
-    <div class="rt-group">
-      <p class="rt-muscle">${m.name}</p>
-      <div class="rt-scroll">
-        <table class="rt-table">
-          <thead><tr>
-            <th class="rt-c1">Sub-músculo</th>
-            <th class="rt-c2">Ejercicio <span class="rt-swipe">desliza →</span></th>
-            <th>Peso</th><th>Repeticiones</th><th>Series</th><th>Ejecución</th><th>Progreso</th>
-          </tr></thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>
     </div>`;
 }
 
@@ -6724,8 +6692,9 @@ function wireRoutineTable(container, mode){
     btn.addEventListener('click', ()=>{
       const id = btn.dataset.expand;
       const card = btn.closest('.rc-sub');
-      const abrir = !execAbiertos.has(id);
-      if(abrir) execAbiertos.add(id); else execAbiertos.delete(id);
+      const abiertos = isExec ? execAbiertos : rutinaAbiertos;
+      const abrir = !abiertos.has(id);
+      if(abrir) abiertos.add(id); else abiertos.delete(id);
       card.classList.toggle('abierto', abrir);
       card.querySelector('.rc-body').hidden = !abrir;
       const tag = card.querySelector('.rc-dosis');
@@ -6877,6 +6846,10 @@ let openHomeCardioAlt = false; // alternativas de cardio abiertas en el entreno 
 const openHomeDesc = new Set();
 const howSvg = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none"><path d="M6 9L12 15L18 9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
+// v117 — la rutina de casa usa la misma tarjeta que el gimnasio: el ejercicio
+// en grande, su objetivo en la etiqueta de la derecha (aquí no se edita) y
+// debajo «Hecho» (entreno) o «Quitar» (Tu rutina); «▶ Técnica» y «Cómo
+// hacerlo» siempre a la vista. Cardio: tocar el nombre cambia el cardio.
 function homeRowHtml(item, mode, opts){
   opts = opts || {};
   const isExec = mode === 'exec';
@@ -6886,52 +6859,56 @@ function homeRowHtml(item, mode, opts){
   const isDone = isExec && doneHomeSession.has(item.id);
   const altOpen = isCardio && (isExec ? openHomeCardioAlt : openRoutineSub === 'home-cardio');
   const vid = HOME_VIDEOS[item.name];
-  const dis = included ? '' : 'disabled';
-
-  let c1, c2;
   const descOpen = openHomeDesc.has(item.id);
-  const howBtn = `<button class="rt-how ${descOpen ? 'open' : ''}" data-hdesc="${item.id}">Cómo hacerlo ${howSvg}</button>`;
-  if(isCardio){
-    c1 = `<span class="rt-sub-name">Cardio</span><span class="rt-sub-lay">zona 2 · ritmo en el que puedas hablar</span>${howBtn}`;
-    c2 = `<button class="rt-ex ${altOpen ? 'open' : ''}" data-htoggle="cardio"><span>${item.name}</span>${rtChevron}</button>
-          <span class="rt-sub-lay" style="margin-top:4px;">${item.target}</span>
-          ${isExec ? homeCheckHtml(item, isDone) : ''}`;
-  } else {
-    c1 = `<span class="rt-sub-name">${item.name}</span><span class="rt-sub-lay">${item.target}</span>${howBtn}`;
-    c2 = isExec
-      ? homeCheckHtml(item, isDone)
-      : (included
-        ? `<button class="rt-opt" data-hopt="${item.id}" style="margin-top:0;">Quitar</button>`
-        : `<button class="rt-opt add" data-hopt="${item.id}">+ Añadir a mi rutina</button>`);
-  }
-  const row = `
-    <tr class="rt-row ${included ? '' : 'off'} ${isDone ? 'done' : ''} ${altOpen ? 'open' : ''}" data-hid="${item.id}">
-      <td class="rt-c1">${c1}</td>
-      <td class="rt-c2">${c2}</td>
-      <td class="rt-d">${vid ? `<button class="rt-btn" data-hwatch="${item.id}" ${dis}>${rtPlaySvg}Ver</button>` : '<span class="rt-na">—</span>'}</td>
-    </tr>${descOpen ? `
-    <tr class="rt-alt-row">
-      <td colspan="3"><div class="rt-home-alt-panel rt-how-panel">${item.desc}</div></td>
-    </tr>` : ''}`;
-  if(!altOpen) return row;
-  const alts = homeCardioItems().map(it=>{
-    const v = HOME_VIDEOS[it.name];
-    return `
-      <div class="ex-option ${it.id === item.id ? 'picked' : ''}" data-hcardio="${it.id}">
-        <div class="radio"></div>
-        <div class="ex-option-name">${it.name} — ${it.target}</div>
-        ${v ? `<div class="ver-link" data-video="${v}">Ver</div>` : ''}
+  const ctx = isCardio ? `<p class="rc-ctx"><span class="rc-ctx-sub">Cardio</span> · zona 2 · ritmo en el que puedas hablar</p>` : '';
+  if(!included) return `
+    <div class="rc-sub rt-row off" data-hid="${item.id}">
+      <div class="rc-ex-line">
+        <div class="rc-izq"><span class="rc-ex-name">${item.name}</span></div>
+        <div class="rc-lado"><button class="rt-opt add" data-hopt="${item.id}">+ Añadir a mi rutina</button></div>
+      </div>
+    </div>`;
+  const nombre = isCardio
+    ? `<button class="rc-ex-name ${altOpen ? 'open' : ''}" data-htoggle="cardio" aria-expanded="${altOpen}" aria-label="${item.name}. Cambiar cardio">${exConFlecha(item.name)}</button>`
+    : `<span class="rc-ex-name">${item.name}</span>`;
+  const accion = isExec
+    ? homeCheckHtml(item, isDone)
+    : (isCardio ? '' : `<button class="rt-opt" data-hopt="${item.id}">Quitar</button>`);
+  let alts = '';
+  if(altOpen){
+    alts = `
+      <div class="rc-alt ex-card">
+        <p class="rt-alt-title">Elige tu cardio de hoy</p>
+        ${homeCardioItems().map(it=>{
+          const v = HOME_VIDEOS[it.name];
+          return `
+          <div class="ex-option ${it.id === item.id ? 'picked' : ''}" data-hcardio="${it.id}">
+            <div class="radio"></div>
+            <div class="ex-option-name">${it.name} — ${it.target}</div>
+            ${v ? `<div class="ver-link" data-video="${v}">Ver</div>` : ''}
+          </div>`;
+        }).join('')}
       </div>`;
-  }).join('');
-  return row + `
-    <tr class="rt-alt-row">
-      <td colspan="3">
-        <div class="rt-home-alt-panel ex-card">
-          <p class="rt-alt-title">Elige tu cardio de hoy</p>
-          ${alts}
+  }
+  return `
+    <div class="rc-sub rt-row ${isDone ? 'done' : ''} ${altOpen ? 'open' : ''}" data-hid="${item.id}">
+      ${ctx}
+      <div class="rc-ex-line">
+        <div class="rc-izq">
+          ${nombre}
+          <div class="rc-acc">
+            ${vid ? `<button class="rc-ico" data-hwatch="${item.id}">${rtPlaySvg}<span>Técnica</span></button>` : ''}
+            <button class="rc-ico rc-como ${descOpen ? 'open' : ''}" data-hdesc="${item.id}"><span>Cómo hacerlo</span>${howSvg}</button>
+          </div>
         </div>
-      </td>
-    </tr>`;
+        <div class="rc-lado">
+          <span class="rc-dosis rc-meta">${item.target}</span>
+          ${accion}
+        </div>
+      </div>
+      ${alts}
+      ${descOpen ? `<div class="rc-how">${item.desc}</div>` : ''}
+    </div>`;
 }
 function homeCheckHtml(item, isDone){
   return `<button class="rt-check" data-hdone="${item.id}"><span class="rt-check-box">${isDone ? EXEC_CHECK_SVG : ''}</span><span class="rt-check-label">Hecho</span></button>`;
@@ -6954,17 +6931,8 @@ function homeGroupHtml(cat, mode){
   const isCore = cat.name === 'Cardio (zona 2)' || cat.name === 'Postura';
   return `
     <div class="rt-group">
-      <p class="rt-muscle">${cat.name}${isCore ? ' <span class="rt-core-tag">· núcleo diario</span>' : ''}</p>
-      <div class="rt-scroll">
-        <table class="rt-table">
-          <thead><tr>
-            <th class="rt-c1">Ejercicio</th>
-            <th class="rt-c2">${isExec ? '' : 'En tu rutina'} <span class="rt-swipe">desliza →</span></th>
-            <th>Ejecución</th>
-          </tr></thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>
+      <p class="rt-muscle rc-title">${cat.name}${isCore ? ' <span class="rt-core-tag">· núcleo diario</span>' : ''}</p>
+      ${rows}
     </div>`;
 }
 
@@ -7581,7 +7549,7 @@ function goToRoutineSummary(mode){
   currentView = 'routine-summary';
   continueBtn.style.visibility = 'hidden';
   if(openRoutineSub){
-    const openedEl = document.getElementById('routineSummaryBoard').querySelector('.summary-row.open, tr.rt-row.open');
+    const openedEl = document.getElementById('routineSummaryBoard').querySelector('.summary-row.open, .rt-row.open');
     if(openedEl) openedEl.scrollIntoView({block:'start'});
     else window.scrollTo(0,0);
   } else {
