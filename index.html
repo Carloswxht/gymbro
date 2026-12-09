@@ -1437,6 +1437,28 @@
   .rt-check{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;margin-top:9px;background:none;border:1.5px solid var(--line);color:var(--text);font-family:'Archivo',sans-serif;font-size:12px;font-weight:700;border-radius:9px;padding:6px 10px 6px 7px;cursor:pointer;}
   .rt-check:active{opacity:.6;}
   .rt-check-box{width:18px;height:18px;box-sizing:border-box;border-radius:5px;border:2px solid var(--text-dim);display:flex;align-items:center;justify-content:center;color:#fff;}
+  /* v113 (Carlos) — «Entreno de hoy» sin tabla ni deslizar: el músculo de
+     título y debajo cada sub-músculo con toda su información en el ancho
+     de la pantalla (ejercicio, peso, repeticiones, series, ejecución y
+     progreso). */
+  .rc-sub{padding:14px 16px 16px;border-bottom:1px solid var(--line);background:var(--panel);}
+  .rt-group .rc-sub:last-child{border-bottom:none;}
+  .rt-muscle.rc-title{font-size:14px;padding:12px 16px;border-bottom:1px solid var(--line);}
+  .rc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+  .rc-head .rt-sub-name{font-size:16px;}
+  .rc-head .rt-sub-lay{font-size:12.5px;}
+  .rc-head .rt-check{margin-top:0;flex-shrink:0;font-size:13px;padding:7px 11px 7px 8px;}
+  .rc-sub .rt-ex{flex-direction:row;align-items:center;gap:6px;margin-top:10px;font-size:15px;}
+  .rc-sub .rt-ex span{width:auto;}
+  .rc-alt{margin:10px -16px 0;background:var(--ink);}
+  .rc-alt .rt-alt-panel{position:static;}
+  .rc-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;}
+  .rc-num{display:flex;flex-direction:column;align-items:center;gap:5px;}
+  .rc-lbl{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--text-dim);}
+  .rc-num .rt-in{width:100%;max-width:96px;font-size:18px;padding:9px 4px;}
+  .rc-num .rt-na{padding:9px 0;}
+  .rc-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;}
+  .rc-btns .rt-btn{justify-content:center;font-size:13px;padding:9px 10px;}
   .rt-row.done .rt-check{background:#1B7A3D;border-color:#1B7A3D;color:#fff;}
   .rt-row.done .rt-check-box{border-color:#fff;}
   .rt-row.done .rt-sub-name{color:var(--text-dim);}
@@ -5054,7 +5076,7 @@ const workData = {}; // subId::ejercicio -> { peso, series, reps }
 // v107 — Se entra con el login de Supabase (decisión de Carlos, 21 oct): la
 // librería guarda la sesión en el móvil y la renueva sola; cada llamada lleva
 // esa sesión y la base reconoce a la persona por su cuenta (auth.uid()).
-const APP_VERSION = 112;
+const APP_VERSION = 113;
 const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
 const API_URL = SUPABASE_URL + '/rest/v1/rpc/';
 const API_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
@@ -6504,6 +6526,8 @@ function routineTableRowHtml(sub, mode){
        <button class="rt-opt" data-opt="${sub.id}">Quitar</button>`
     : `<button class="rt-opt add" data-opt="${sub.id}">+ Añadir a mi rutina</button>`;
 
+  if(isExec) return execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone);
+
   const row = `
     <tr class="rt-row ${included ? '' : 'off'} ${isOpen ? 'open' : ''} ${isDone ? 'done' : ''}" data-sub="${sub.id}" data-ex="${ex}">
       <td class="rt-c1">
@@ -6539,8 +6563,56 @@ function routineTableRowHtml(sub, mode){
     </tr>`;
 }
 
+// v113 — una tarjeta por sub-músculo en «Entreno de hoy» (sin deslizar).
+function execAltsHtml(sub, ex){
+  const opts = exercisesFor(sub.muscleName, sub.name);
+  const custom = customExercises[sub.id] || [];
+  const videoBy = {};
+  custom.forEach(c => { videoBy[c.nombre] = c.video_url; });
+  const all = [...opts, ...custom.map(c => c.nombre)];
+  if(ex && !all.includes(ex)) all.unshift(ex);
+  return `
+        <div class="rc-alt" data-alt-for="${sub.id}">
+          <div class="rt-alt-panel ex-card">
+            <p class="rt-alt-title">Alternativas, de más a menos eficaz</p>
+            ${all.map(name => exOptionRow(sub.id, name, name === ex, videoBy[name])).join('')}
+            ${addExerciseRow(sub.id)}
+          </div>
+        </div>`;
+}
+function execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone){
+  return `
+    <div class="rc-sub rt-row ${isOpen ? 'open' : ''} ${isDone ? 'done' : ''}" data-sub="${sub.id}" data-ex="${ex}">
+      <div class="rc-head">
+        <div>
+          <span class="rt-sub-name">${sub.name}</span>
+          <span class="rt-sub-lay">${sub.lay || ''}</span>
+        </div>
+        <button class="rt-check" data-done="${sub.id}"><span class="rt-check-box">${isDone ? EXEC_CHECK_SVG : ''}</span><span class="rt-check-label">Hecho</span></button>
+      </div>
+      <button class="rt-ex ${isOpen ? 'open' : ''}" data-toggle="${sub.id}"><span>${ex}</span>${rtChevron}</button>
+      ${isOpen ? execAltsHtml(sub, ex) : ''}
+      <div class="rc-nums">
+        <label class="rc-num"><span class="rc-lbl">Peso</span>${guide.noPeso
+          ? '<span class="rt-na">—</span>'
+          : `<input class="rt-in" data-f="peso" type="text" inputmode="decimal" placeholder="lb" value="${peso}">`}</label>
+        <label class="rc-num"><span class="rc-lbl">${isTime ? 'Segundos' : 'Repeticiones'}</span><input class="rt-in" data-f="reps" type="text" inputmode="numeric" value="${reps}"></label>
+        <label class="rc-num"><span class="rc-lbl">Series</span><input class="rt-in" data-f="series" type="text" inputmode="numeric" value="${series}"></label>
+      </div>
+      <div class="rc-btns">
+        <button class="rt-btn" data-watch="${sub.id}">${rtPlaySvg}Ver ejecución</button>
+        <button class="rt-btn" data-prog="${sub.id}">${rtChartSvg}Progreso</button>
+      </div>
+    </div>`;
+}
+
 function routineGroupHtml(m, mode){
   const rows = m.subs.map(s => SUB_INDEX[s.id]).filter(Boolean).map(s => routineTableRowHtml(s, mode)).join('');
+  if(mode === 'exec') return `
+    <div class="rt-group">
+      <p class="rt-muscle rc-title">${m.name}</p>
+      ${rows}
+    </div>`;
   return `
     <div class="rt-group">
       <p class="rt-muscle">${m.name}</p>
@@ -6610,7 +6682,7 @@ function wireRoutineTable(container, mode){
     inp.addEventListener('focus', ()=>{ try{ inp.select(); }catch(e){} });
     inp.addEventListener('keydown', (e)=>{ if(e.key === 'Enter'){ e.preventDefault(); inp.blur(); } });
     inp.addEventListener('change', ()=>{
-      const tr = inp.closest('tr');
+      const tr = inp.closest('[data-sub]');
       const sub = SUB_INDEX[tr.dataset.sub];
       const ex = tr.dataset.ex;
       if(!sub || !ex) return;
@@ -6661,18 +6733,18 @@ function wireRoutineTable(container, mode){
 
   container.querySelectorAll('[data-watch]').forEach(btn=>{
     btn.addEventListener('click', ()=>{
-      const tr = btn.closest('tr');
+      const tr = btn.closest('[data-sub]');
       watchExercise(tr.dataset.sub, tr.dataset.ex);
     });
   });
   container.querySelectorAll('[data-prog]').forEach(btn=>{
     btn.addEventListener('click', ()=>{
-      goToStatsExercise(btn.closest('tr').dataset.ex);
+      goToStatsExercise(btn.closest('[data-sub]').dataset.ex);
     });
   });
 
   container.querySelectorAll('.rt-alt-panel').forEach(panel=>{
-    const subId = panel.closest('tr').dataset.altFor;
+    const subId = panel.closest('[data-alt-for]').dataset.altFor;
     panel.querySelectorAll('.ex-option:not(.add-ex-row)').forEach(opt=>{
       opt.addEventListener('click', (e)=>{
         if(e.target.classList.contains('ver-link')) return;
