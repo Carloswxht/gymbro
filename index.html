@@ -1468,14 +1468,19 @@
      falta); a la derecha, la etiqueta y debajo «Hecho»; abajo, tras la raya,
      «Ver detalles» a la izquierda. */
   .rc-ex-line{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-top:6px;}
-  .rc-ex-name{flex:1;min-width:0;padding-top:2px;}
+  /* v115 — tocar el ejercicio abre las alternativas para cambiarlo (flecha
+     al lado); «Ver detalles» va justo debajo del nombre. */
+  .rc-izq{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;}
+  button.rc-ex-name{display:inline;background:none;border:none;padding:2px 0 0;margin:0;text-align:left;cursor:pointer;}
+  button.rc-ex-name svg{width:18px;height:18px;vertical-align:-3px;margin-left:4px;color:var(--accent);transform:rotate(90deg);transition:transform .2s ease;}
+  button.rc-ex-name.open svg{transform:rotate(-90deg);}
+  button.rc-ex-name:active{opacity:.6;}
+  .rc-nw{white-space:nowrap;}
+  .rc-izq .rc-toggle{margin-top:6px;}
   .rc-lado{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex-shrink:0;}
   .rc-lado .rt-check{margin-top:0;font-size:13px;padding:7px 11px 7px 8px;}
   .rc-ex-name{font-family:'Archivo',sans-serif;font-size:17px;font-weight:800;line-height:1.25;color:var(--text);}
   .rt-row.done .rc-ex-name{color:var(--text-dim);}
-  .rc-foot{display:flex;align-items:center;justify-content:flex-start;margin-top:12px;padding-top:4px;border-top:1px solid var(--line);}
-  .rc-foot .rt-check{margin-top:0;font-size:13px;padding:7px 11px 7px 8px;}
-  .rc-sub .rc-cambiar{margin-top:12px;font-size:14px;}
   .rc-toggle{display:flex;align-items:center;justify-content:flex-end;gap:4px;width:auto;margin:0;padding:8px 0;background:none;border:none;color:var(--text-dim);font-family:'Archivo',sans-serif;font-size:13px;font-weight:700;letter-spacing:.2px;cursor:pointer;}
   .rc-toggle svg{width:18px;height:18px;transform:rotate(90deg);transition:transform .2s ease;}
   .rc-sub.abierto .rc-toggle svg{transform:rotate(-90deg);}
@@ -6624,24 +6629,29 @@ function dosisLabel(series, reps, isTime, peso){
   const p = (peso != null && peso !== '') ? ` con ${peso} libras` : '';
   return `${series} series de ${reps} ${isTime ? 'segundos' : 'repeticiones'}${p}`;
 }
+// La flecha va pegada a la última palabra, para que nunca quede sola en
+// otro renglón.
+function exConFlecha(ex){
+  const i = ex.lastIndexOf(' ');
+  return `${i > 0 ? ex.slice(0, i + 1) : ''}<span class="rc-nw">${ex.slice(i + 1)}${rtChevron}</span>`;
+}
 function execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone){
   const abierto = execAbiertos.has(sub.id);
   return `
     <div class="rc-sub rt-row ${isOpen ? 'open' : ''} ${isDone ? 'done' : ''} ${abierto ? 'abierto' : ''}" data-sub="${sub.id}" data-ex="${ex}">
       <p class="rc-ctx"><span class="rc-ctx-sub">${sub.name}</span>${sub.lay ? ` · ${sub.lay}` : ''}</p>
       <div class="rc-ex-line">
-        <span class="rc-ex-name">${ex}</span>
+        <div class="rc-izq">
+          <button class="rc-ex-name ${isOpen ? 'open' : ''}" data-toggle="${sub.id}" aria-expanded="${isOpen}" aria-label="${ex}. Cambiar ejercicio">${exConFlecha(ex)}</button>
+          <button class="rc-toggle" data-expand="${sub.id}" aria-expanded="${abierto}"><span>${abierto ? 'Ocultar detalles' : 'Ver detalles'}</span>${rtChevron}</button>
+        </div>
         <div class="rc-lado">
           <span class="rc-dosis" aria-label="${dosisLabel(series, reps, isTime, guide.noPeso ? '' : peso)}">${dosisTxt(series, reps, isTime, guide.noPeso ? '' : peso)}</span>
           <button class="rt-check" data-done="${sub.id}"><span class="rt-check-box">${isDone ? EXEC_CHECK_SVG : ''}</span><span class="rt-check-label">Hecho</span></button>
         </div>
       </div>
-      <div class="rc-foot">
-        <button class="rc-toggle" data-expand="${sub.id}" aria-expanded="${abierto}"><span>${abierto ? 'Ocultar detalles' : 'Ver detalles'}</span>${rtChevron}</button>
-      </div>
-      <div class="rc-body" ${abierto ? '' : 'hidden'}>
-      <button class="rt-ex rc-cambiar ${isOpen ? 'open' : ''}" data-toggle="${sub.id}"><span>Cambiar ejercicio</span>${rtChevron}</button>
       ${isOpen ? execAltsHtml(sub, ex) : ''}
+      <div class="rc-body" ${abierto ? '' : 'hidden'}>
       <div class="rc-nums">
         <label class="rc-num"><span class="rc-lbl">Peso</span>${guide.noPeso
           ? '<span class="rt-na">—</span>'
