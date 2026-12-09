@@ -1457,9 +1457,31 @@
   .rc-alt{margin:10px -16px 0;background:var(--ink);}
   /* v114 (Carlos) — cada sub-músculo se abre y se cierra: cerrado se ve el
      nombre y «Hecho»; «Ver detalles» enseña el resto. */
-  .rc-sub{padding-bottom:6px;}
+  .rc-sub{padding-bottom:10px;}
   .rc-sub.abierto{padding-bottom:16px;}
-  .rc-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;margin:8px 0 0;padding:8px 0;background:none;border:none;border-top:1px solid var(--line);color:var(--text-dim);font-family:'Archivo',sans-serif;font-size:13px;font-weight:700;letter-spacing:.2px;cursor:pointer;}
+  /* v115 (Carlos) — lo principal de la tarjeta es el ejercicio: arriba, en
+     pequeño, el sub-músculo y para qué sirve; en grande el ejercicio con
+     «series × repeticiones · peso»; abajo «Hecho» y «Ver detalles». */
+  .rc-ctx{margin:0;font-size:12.5px;line-height:1.35;color:var(--text-dim);}
+  .rc-ctx-sub{font-weight:700;color:var(--text);opacity:.75;}
+  /* v115 (Carlos) — el ejercicio a la izquierda (hasta 2 renglones si hace
+     falta); a la derecha, la etiqueta y debajo «Hecho»; abajo, tras la raya,
+     «Ver detalles» a la izquierda. */
+  .rc-ex-line{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-top:6px;}
+  /* v115 — tocar el ejercicio abre las alternativas para cambiarlo (flecha
+     al lado); «Ver detalles» va justo debajo del nombre. */
+  .rc-izq{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;}
+  button.rc-ex-name{display:inline;background:none;border:none;padding:2px 0 0;margin:0;text-align:left;cursor:pointer;}
+  button.rc-ex-name svg{width:18px;height:18px;vertical-align:-3px;margin-left:4px;color:var(--accent);transform:rotate(90deg);transition:transform .2s ease;}
+  button.rc-ex-name.open svg{transform:rotate(-90deg);}
+  button.rc-ex-name:active{opacity:.6;}
+  .rc-nw{white-space:nowrap;}
+  .rc-izq .rc-toggle{margin-top:6px;}
+  .rc-lado{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex-shrink:0;}
+  .rc-lado .rt-check{margin-top:0;font-size:13px;padding:7px 11px 7px 8px;}
+  .rc-ex-name{font-family:'Archivo',sans-serif;font-size:17px;font-weight:800;line-height:1.25;color:var(--text);}
+  .rt-row.done .rc-ex-name{color:var(--text-dim);}
+  .rc-toggle{display:flex;align-items:center;justify-content:flex-end;gap:4px;width:auto;margin:0;padding:8px 0;background:none;border:none;color:var(--text-dim);font-family:'Archivo',sans-serif;font-size:13px;font-weight:700;letter-spacing:.2px;cursor:pointer;}
   .rc-toggle svg{width:18px;height:18px;transform:rotate(90deg);transition:transform .2s ease;}
   .rc-sub.abierto .rc-toggle svg{transform:rotate(-90deg);}
   .rc-toggle:active{opacity:.6;}
@@ -5094,7 +5116,7 @@ const workData = {}; // subId::ejercicio -> { peso, series, reps }
 // v107 — Se entra con el login de Supabase (decisión de Carlos, 21 oct): la
 // librería guarda la sesión en el móvil y la renueva sola; cada llamada lleva
 // esa sesión y la base reconoce a la persona por su cuenta (auth.uid()).
-const APP_VERSION = 114;
+const APP_VERSION = 115;
 const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
 const API_URL = SUPABASE_URL + '/rest/v1/rpc/';
 const API_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
@@ -6598,22 +6620,38 @@ function execAltsHtml(sub, ex){
           </div>
         </div>`;
 }
-function dosisTxt(series, reps, isTime){ return `${series} × ${reps}${isTime ? ' s' : ''}`; }
+// v115 — «4 × 12 · 100 lb» (sin peso todavía o ejercicio sin peso: «4 × 12»).
+function dosisTxt(series, reps, isTime, peso){
+  const p = (peso != null && peso !== '') ? ` · ${peso} lb` : '';
+  return `${series} × ${reps}${isTime ? ' s' : ''}${p}`;
+}
+function dosisLabel(series, reps, isTime, peso){
+  const p = (peso != null && peso !== '') ? ` con ${peso} libras` : '';
+  return `${series} series de ${reps} ${isTime ? 'segundos' : 'repeticiones'}${p}`;
+}
+// La flecha va pegada a la última palabra, para que nunca quede sola en
+// otro renglón.
+function exConFlecha(ex){
+  const i = ex.lastIndexOf(' ');
+  return `${i > 0 ? ex.slice(0, i + 1) : ''}<span class="rc-nw">${ex.slice(i + 1)}${rtChevron}</span>`;
+}
 function execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone){
   const abierto = execAbiertos.has(sub.id);
   return `
     <div class="rc-sub rt-row ${isOpen ? 'open' : ''} ${isDone ? 'done' : ''} ${abierto ? 'abierto' : ''}" data-sub="${sub.id}" data-ex="${ex}">
-      <div class="rc-head">
-        <div>
-          <div class="rc-name-line"><span class="rt-sub-name">${sub.name}</span><span class="rc-dosis" aria-label="${series} series de ${reps} ${isTime ? 'segundos' : 'repeticiones'}">${dosisTxt(series, reps, isTime)}</span></div>
-          <span class="rt-sub-lay">${sub.lay || ''}</span>
+      <p class="rc-ctx"><span class="rc-ctx-sub">${sub.name}</span>${sub.lay ? ` · ${sub.lay}` : ''}</p>
+      <div class="rc-ex-line">
+        <div class="rc-izq">
+          <button class="rc-ex-name ${isOpen ? 'open' : ''}" data-toggle="${sub.id}" aria-expanded="${isOpen}" aria-label="${ex}. Cambiar ejercicio">${exConFlecha(ex)}</button>
+          <button class="rc-toggle" data-expand="${sub.id}" aria-expanded="${abierto}"><span>${abierto ? 'Ocultar detalles' : 'Ver detalles'}</span>${rtChevron}</button>
         </div>
-        <button class="rt-check" data-done="${sub.id}"><span class="rt-check-box">${isDone ? EXEC_CHECK_SVG : ''}</span><span class="rt-check-label">Hecho</span></button>
+        <div class="rc-lado">
+          <span class="rc-dosis" aria-label="${dosisLabel(series, reps, isTime, guide.noPeso ? '' : peso)}">${dosisTxt(series, reps, isTime, guide.noPeso ? '' : peso)}</span>
+          <button class="rt-check" data-done="${sub.id}"><span class="rt-check-box">${isDone ? EXEC_CHECK_SVG : ''}</span><span class="rt-check-label">Hecho</span></button>
+        </div>
       </div>
-      <button class="rc-toggle" data-expand="${sub.id}" aria-expanded="${abierto}"><span>${abierto ? 'Ocultar detalles' : 'Ver detalles'}</span>${rtChevron}</button>
-      <div class="rc-body" ${abierto ? '' : 'hidden'}>
-      <button class="rt-ex ${isOpen ? 'open' : ''}" data-toggle="${sub.id}"><span>${ex}</span>${rtChevron}</button>
       ${isOpen ? execAltsHtml(sub, ex) : ''}
+      <div class="rc-body" ${abierto ? '' : 'hidden'}>
       <div class="rc-nums">
         <label class="rc-num"><span class="rc-lbl">Peso</span>${guide.noPeso
           ? '<span class="rt-na">—</span>'
@@ -6751,8 +6789,9 @@ function wireRoutineTable(container, mode){
       const dosis = tr.querySelector('.rc-dosis');
       if(dosis){
         const isTime = !!guide.repsLabel;
-        dosis.textContent = dosisTxt(series, reps, isTime);
-        dosis.setAttribute('aria-label', `${series} series de ${reps} ${isTime ? 'segundos' : 'repeticiones'}`);
+        const p = guide.noPeso ? '' : peso;
+        dosis.textContent = dosisTxt(series, reps, isTime, p);
+        dosis.setAttribute('aria-label', dosisLabel(series, reps, isTime, p));
       }
       persistState(true);
       // En el entreno: aviso de récord si el peso supera el de antes de empezar.
