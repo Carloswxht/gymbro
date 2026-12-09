@@ -1464,10 +1464,16 @@
      «series × repeticiones · peso»; abajo «Hecho» y «Ver detalles». */
   .rc-ctx{margin:0;font-size:12.5px;line-height:1.35;color:var(--text-dim);}
   .rc-ctx-sub{font-weight:700;color:var(--text);opacity:.75;}
-  .rc-ex-line{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:6px;}
+  /* v115 (Carlos) — el ejercicio a la izquierda (hasta 2 renglones si hace
+     falta); a la derecha, la etiqueta y debajo «Hecho»; abajo, tras la raya,
+     «Ver detalles» a la izquierda. */
+  .rc-ex-line{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-top:6px;}
+  .rc-ex-name{flex:1;min-width:0;padding-top:2px;}
+  .rc-lado{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex-shrink:0;}
+  .rc-lado .rt-check{margin-top:0;font-size:13px;padding:7px 11px 7px 8px;}
   .rc-ex-name{font-family:'Archivo',sans-serif;font-size:17px;font-weight:800;line-height:1.25;color:var(--text);}
   .rt-row.done .rc-ex-name{color:var(--text-dim);}
-  .rc-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);}
+  .rc-foot{display:flex;align-items:center;justify-content:flex-start;margin-top:12px;padding-top:4px;border-top:1px solid var(--line);}
   .rc-foot .rt-check{margin-top:0;font-size:13px;padding:7px 11px 7px 8px;}
   .rc-sub .rc-cambiar{margin-top:12px;font-size:14px;}
   .rc-toggle{display:flex;align-items:center;justify-content:flex-end;gap:4px;width:auto;margin:0;padding:8px 0;background:none;border:none;color:var(--text-dim);font-family:'Archivo',sans-serif;font-size:13px;font-weight:700;letter-spacing:.2px;cursor:pointer;}
@@ -6625,10 +6631,12 @@ function execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone
       <p class="rc-ctx"><span class="rc-ctx-sub">${sub.name}</span>${sub.lay ? ` · ${sub.lay}` : ''}</p>
       <div class="rc-ex-line">
         <span class="rc-ex-name">${ex}</span>
-        <span class="rc-dosis" aria-label="${dosisLabel(series, reps, isTime, guide.noPeso ? '' : peso)}">${dosisTxt(series, reps, isTime, guide.noPeso ? '' : peso)}</span>
+        <div class="rc-lado">
+          <span class="rc-dosis" aria-label="${dosisLabel(series, reps, isTime, guide.noPeso ? '' : peso)}">${dosisTxt(series, reps, isTime, guide.noPeso ? '' : peso)}</span>
+          <button class="rt-check" data-done="${sub.id}"><span class="rt-check-box">${isDone ? EXEC_CHECK_SVG : ''}</span><span class="rt-check-label">Hecho</span></button>
+        </div>
       </div>
       <div class="rc-foot">
-        <button class="rt-check" data-done="${sub.id}"><span class="rt-check-box">${isDone ? EXEC_CHECK_SVG : ''}</span><span class="rt-check-label">Hecho</span></button>
         <button class="rc-toggle" data-expand="${sub.id}" aria-expanded="${abierto}"><span>${abierto ? 'Ocultar detalles' : 'Ver detalles'}</span>${rtChevron}</button>
       </div>
       <div class="rc-body" ${abierto ? '' : 'hidden'}>
