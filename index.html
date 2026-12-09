@@ -1451,6 +1451,15 @@
   .rc-sub .rt-ex{flex-direction:row;align-items:center;gap:6px;margin-top:10px;font-size:15px;}
   .rc-sub .rt-ex span{width:auto;}
   .rc-alt{margin:10px -16px 0;background:var(--ink);}
+  /* v114 (Carlos) — cada sub-músculo se abre y se cierra: cerrado se ve el
+     nombre y «Hecho»; «Ver detalles» enseña el resto. */
+  .rc-sub{padding-bottom:6px;}
+  .rc-sub.abierto{padding-bottom:16px;}
+  .rc-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;margin:8px 0 0;padding:8px 0;background:none;border:none;border-top:1px solid var(--line);color:var(--text-dim);font-family:'Archivo',sans-serif;font-size:13px;font-weight:700;letter-spacing:.2px;cursor:pointer;}
+  .rc-toggle svg{width:18px;height:18px;transform:rotate(90deg);transition:transform .2s ease;}
+  .rc-sub.abierto .rc-toggle svg{transform:rotate(-90deg);}
+  .rc-toggle:active{opacity:.6;}
+  .rc-body[hidden]{display:none;}
   .rc-alt .rt-alt-panel{position:static;}
   .rc-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;}
   .rc-num{display:flex;flex-direction:column;align-items:center;gap:5px;}
@@ -3331,6 +3340,8 @@ let lastSessionSummary = null;
 // al saltar a otro desde "Cambiar ejercicio") — para el chulito de "ya lo
 // hiciste" en la lista de ejercicios del día.
 let doneThisSession = new Set();
+// v114 — sub-músculos abiertos en «Entreno de hoy» (al empezar, todos cerrados).
+let execAbiertos = new Set();
 // Respaldo DURABLE (en Supabase, no solo en este celular) de qué se marcó
 // "Hecho" en el día que está en curso ahora mismo — { accent, ids }. Sin
 // esto, salir de la ejecución hacia CUALQUIER otra pantalla (Inicio, el
@@ -3466,6 +3477,7 @@ function tryRestoreExecution(){
   // execList reconstruido (por si la rutina cambió mientras tanto), y se
   // combina con el respaldo de Supabase por si ese tiene más al día.
   doneThisSession = recoverDoneForExecList(execList);
+  execAbiertos = new Set();
   execList.forEach(item=>{
     const wk = item.subId + '::' + item.exName;
     const savedW = workData[wk];
@@ -3748,7 +3760,7 @@ function openExecItemBody(idx){
 }
 function setExecItemDone(idx, isDone){
   const item = execList[idx];
-  const el = item ? execCard.querySelector(`tr.rt-row[data-sub="${item.subId}"]`) : null;
+  const el = item ? execCard.querySelector(`.rt-row[data-sub="${item.subId}"]`) : null;
   if(!el) return;
   el.classList.toggle('done', isDone);
   const box = el.querySelector('.rt-check-box');
@@ -4509,6 +4521,7 @@ function startTodayFromHome(){
   prsHitThisSession = {};
   lastSessionSummary = null;
   doneThisSession = recoverDoneForExecList(execList);
+  execAbiertos = new Set();
   execList.forEach(item=>{
     const wk = item.subId + '::' + item.exName;
     const saved = workData[wk];
@@ -4909,6 +4922,7 @@ function goToExecution(){
   prsHitThisSession = {};
   lastSessionSummary = null;
   doneThisSession = recoverDoneForExecList(execList);
+  execAbiertos = new Set();
   execList.forEach(item=>{
     const wk = item.subId + '::' + item.exName;
     const saved = workData[wk];
@@ -5076,7 +5090,7 @@ const workData = {}; // subId::ejercicio -> { peso, series, reps }
 // v107 — Se entra con el login de Supabase (decisión de Carlos, 21 oct): la
 // librería guarda la sesión en el móvil y la renueva sola; cada llamada lleva
 // esa sesión y la base reconoce a la persona por su cuenta (auth.uid()).
-const APP_VERSION = 113;
+const APP_VERSION = 114;
 const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
 const API_URL = SUPABASE_URL + '/rest/v1/rpc/';
 const API_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
@@ -6581,8 +6595,9 @@ function execAltsHtml(sub, ex){
         </div>`;
 }
 function execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone){
+  const abierto = execAbiertos.has(sub.id);
   return `
-    <div class="rc-sub rt-row ${isOpen ? 'open' : ''} ${isDone ? 'done' : ''}" data-sub="${sub.id}" data-ex="${ex}">
+    <div class="rc-sub rt-row ${isOpen ? 'open' : ''} ${isDone ? 'done' : ''} ${abierto ? 'abierto' : ''}" data-sub="${sub.id}" data-ex="${ex}">
       <div class="rc-head">
         <div>
           <span class="rt-sub-name">${sub.name}</span>
@@ -6590,6 +6605,8 @@ function execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone
         </div>
         <button class="rt-check" data-done="${sub.id}"><span class="rt-check-box">${isDone ? EXEC_CHECK_SVG : ''}</span><span class="rt-check-label">Hecho</span></button>
       </div>
+      <button class="rc-toggle" data-expand="${sub.id}" aria-expanded="${abierto}"><span>${abierto ? 'Ocultar detalles' : 'Ver detalles'}</span>${rtChevron}</button>
+      <div class="rc-body" ${abierto ? '' : 'hidden'}>
       <button class="rt-ex ${isOpen ? 'open' : ''}" data-toggle="${sub.id}"><span>${ex}</span>${rtChevron}</button>
       ${isOpen ? execAltsHtml(sub, ex) : ''}
       <div class="rc-nums">
@@ -6602,6 +6619,7 @@ function execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone
       <div class="rc-btns">
         <button class="rt-btn" data-watch="${sub.id}">${rtPlaySvg}Ver ejecución</button>
         <button class="rt-btn" data-prog="${sub.id}">${rtChartSvg}Progreso</button>
+      </div>
       </div>
     </div>`;
 }
@@ -6650,6 +6668,19 @@ function wireRoutineTable(container, mode){
   container.querySelectorAll('.rt-alt-panel').forEach(p=>{
     const sc = p.closest('.rt-scroll');
     if(sc) p.style.width = sc.clientWidth + 'px';
+  });
+
+  container.querySelectorAll('[data-expand]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const id = btn.dataset.expand;
+      const card = btn.closest('.rc-sub');
+      const abrir = !execAbiertos.has(id);
+      if(abrir) execAbiertos.add(id); else execAbiertos.delete(id);
+      card.classList.toggle('abierto', abrir);
+      card.querySelector('.rc-body').hidden = !abrir;
+      btn.setAttribute('aria-expanded', abrir);
+      btn.querySelector('span').textContent = abrir ? 'Ocultar detalles' : 'Ver detalles';
+    });
   });
 
   container.querySelectorAll('[data-toggle]').forEach(btn=>{
