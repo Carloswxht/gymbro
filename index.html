@@ -1503,6 +1503,16 @@
   .rc-lado .rt-check{margin-top:0;font-size:13px;padding:7px 11px 7px 8px;}
   .rc-ex-name{font-family:'Archivo',sans-serif;font-size:17px;font-weight:800;line-height:1.25;color:var(--text);}
   .rt-row.done .rc-ex-name{color:var(--text-dim);}
+  /* v118 — lo hecho se apaga; lo que falta queda con su color */
+  .rc-sub.rt-row.done{background:rgba(0,0,0,.28);}
+  .rc-sub.rt-row.done .rc-ctx,.rc-sub.rt-row.done .rc-acc,.rc-sub.rt-row.done .rc-dosis{opacity:.35;}
+  .rc-sub.rt-row.done .rc-ex-name{opacity:.6;font-weight:700;}
+  .rc-sub.rt-row.done button.rc-ex-name .rc-nw > svg{opacity:0;}
+  .rc-ok{display:none;width:20px;height:20px;border-radius:50%;background:#2E7D4F;align-items:center;justify-content:center;vertical-align:-3px;margin-right:8px;}
+  .rc-sub.rt-row.done .rc-ok{display:inline-flex;}
+  .rc-ex-name .rc-ok svg{transform:none;width:12px;height:9px;margin:0;opacity:1;}
+  .rc-sub.rt-row.done .rt-check{background:transparent;border-color:#2E7D4F;color:#5FBF86;}
+  .rc-sub.rt-row.done .rt-check-box{background:#2E7D4F;border-color:#2E7D4F;color:#fff;}
   .rc-body[hidden]{display:none;}
   .rc-alt .rt-alt-panel{position:static;}
   .rc-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;}
@@ -5134,7 +5144,7 @@ const workData = {}; // subId::ejercicio -> { peso, series, reps }
 // v107 — Se entra con el login de Supabase (decisión de Carlos, 21 oct): la
 // librería guarda la sesión en el móvil y la renueva sola; cada llamada lleva
 // esa sesión y la base reconoce a la persona por su cuenta (auth.uid()).
-const APP_VERSION = 117;
+const APP_VERSION = 118;
 const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
 const API_URL = SUPABASE_URL + '/rest/v1/rpc/';
 const API_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
@@ -6611,6 +6621,8 @@ function exConFlecha(ex){
   const i = ex.lastIndexOf(' ');
   return `${i > 0 ? ex.slice(0, i + 1) : ''}<span class="rc-nw">${ex.slice(i + 1)}${rtChevron}</span>`;
 }
+// v118 — ✓ pequeño delante del ejercicio; solo se ve cuando está «Hecho».
+const rcOk = `<span class="rc-ok" aria-hidden="true"><svg viewBox="0 0 13 10" fill="none"><path d="M1.5 5L4.8 8.3L11.5 1.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
 const rcLapiz = `<svg class="rc-lapiz" viewBox="0 0 24 24" width="13" height="13" fill="none" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 function execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone, mode, included){
   const isExec = mode === 'exec';
@@ -6631,7 +6643,7 @@ function execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone
       <p class="rc-ctx"><span class="rc-ctx-sub">${sub.name}</span>${sub.lay ? ` · ${sub.lay}` : ''}</p>
       <div class="rc-ex-line">
         <div class="rc-izq">
-          <button class="rc-ex-name ${isOpen ? 'open' : ''}" data-toggle="${sub.id}" aria-expanded="${isOpen}" aria-label="${ex}. Cambiar ejercicio">${exConFlecha(ex)}</button>
+          <button class="rc-ex-name ${isOpen ? 'open' : ''}" data-toggle="${sub.id}" aria-expanded="${isOpen}" aria-label="${ex}. Cambiar ejercicio">${rcOk}${exConFlecha(ex)}</button>
           <div class="rc-acc">
             <button class="rc-ico" data-watch="${sub.id}">${rtPlaySvg}<span>Técnica</span></button>
             <button class="rc-ico" data-prog="${sub.id}">${rtChartSvg}<span>Progreso</span></button>
@@ -6869,8 +6881,8 @@ function homeRowHtml(item, mode, opts){
       </div>
     </div>`;
   const nombre = isCardio
-    ? `<button class="rc-ex-name ${altOpen ? 'open' : ''}" data-htoggle="cardio" aria-expanded="${altOpen}" aria-label="${item.name}. Cambiar cardio">${exConFlecha(item.name)}</button>`
-    : `<span class="rc-ex-name">${item.name}</span>`;
+    ? `<button class="rc-ex-name ${altOpen ? 'open' : ''}" data-htoggle="cardio" aria-expanded="${altOpen}" aria-label="${item.name}. Cambiar cardio">${rcOk}${exConFlecha(item.name)}</button>`
+    : `<span class="rc-ex-name">${rcOk}${item.name}</span>`;
   const accion = isExec
     ? homeCheckHtml(item, isDone)
     : (isCardio ? '' : `<button class="rt-opt" data-hopt="${item.id}">Quitar</button>`);
