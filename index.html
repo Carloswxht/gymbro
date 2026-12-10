@@ -1511,7 +1511,12 @@
   .rc-ok{display:none;width:20px;height:20px;border-radius:50%;background:#2E7D4F;align-items:center;justify-content:center;vertical-align:-3px;margin-right:8px;}
   .rc-sub.rt-row.done .rc-ok{display:inline-flex;}
   .rc-ex-name .rc-ok svg{transform:none;width:12px;height:9px;margin:0;opacity:1;}
-  .rc-sub.rt-row.done .rt-check{background:transparent;border-color:#2E7D4F;color:#5FBF86;}
+  /* v119 — «Hecho» sin marcar, en el color del gimnasio (mismo tamaño);
+     marcado, sin marco y en gris, como el resto de la tarjeta hecha */
+  .rc-sub.rt-row:not(.done) .rt-check{background:color-mix(in srgb, var(--accent) 14%, transparent);border-color:var(--accent);color:var(--accent);font-weight:800;}
+  .rc-sub.rt-row:not(.done) .rt-check-box{border-color:var(--accent);}
+  .rc-sub.rt-row:not(.done) .rt-check:active{background:var(--accent);color:var(--ink);opacity:1;}
+  .rc-sub.rt-row.done .rt-check{background:transparent;border-color:transparent;color:var(--text-dim);}
   .rc-sub.rt-row.done .rt-check-box{background:#2E7D4F;border-color:#2E7D4F;color:#fff;}
   .rc-body[hidden]{display:none;}
   .rc-alt .rt-alt-panel{position:static;}
@@ -5144,7 +5149,7 @@ const workData = {}; // subId::ejercicio -> { peso, series, reps }
 // v107 — Se entra con el login de Supabase (decisión de Carlos, 21 oct): la
 // librería guarda la sesión en el móvil y la renueva sola; cada llamada lleva
 // esa sesión y la base reconoce a la persona por su cuenta (auth.uid()).
-const APP_VERSION = 118;
+const APP_VERSION = 119;
 const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
 const API_URL = SUPABASE_URL + '/rest/v1/rpc/';
 const API_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
