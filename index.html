@@ -3863,6 +3863,7 @@ function setExecItemDone(idx, isDone){
   const box = el.querySelector('.rt-check-box');
   if(box) box.innerHTML = isDone ? EXEC_CHECK_SVG : '';
   const label = el.querySelector('.rt-check-label');
+  if(label) label.textContent = isDone ? 'Hecho' : 'Pendiente';
 }
 
 // v75 — El check responde AL INSTANTE: se marca en pantalla primero y se
@@ -6685,7 +6686,7 @@ function execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone
     </div>`;
   const abierto = (isExec ? execAbiertos : rutinaAbiertos).has(sub.id);
   const accion = isExec
-    ? `<button class="rt-check" data-done="${sub.id}"><span class="rt-check-box">${isDone ? EXEC_CHECK_SVG : ''}</span><span class="rt-check-label">Hecho</span></button>`
+    ? `<button class="rt-check" data-done="${sub.id}"><span class="rt-check-box">${isDone ? EXEC_CHECK_SVG : ''}</span><span class="rt-check-label">${isDone ? 'Hecho' : 'Pendiente'}</span></button>`
     : `<button class="rt-opt" data-opt="${sub.id}">Quitar</button>`;
   return `
     <div class="rc-sub rt-row ${isOpen ? 'open' : ''} ${isDone ? 'done' : ''} ${abierto ? 'abierto' : ''}" data-sub="${sub.id}" data-ex="${ex}">
@@ -6984,7 +6985,7 @@ function homeRowHtml(item, mode, opts){
     </div>`;
 }
 function homeCheckHtml(item, isDone){
-  return `<button class="rt-check" data-hdone="${item.id}"><span class="rt-check-box">${isDone ? EXEC_CHECK_SVG : ''}</span><span class="rt-check-label">Hecho</span></button>`;
+  return `<button class="rt-check" data-hdone="${item.id}"><span class="rt-check-box">${isDone ? EXEC_CHECK_SVG : ''}</span><span class="rt-check-label">${isDone ? 'Hecho' : 'Pendiente'}</span></button>`;
 }
 
 function homeGroupHtml(cat, mode){
