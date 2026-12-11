@@ -10,7 +10,7 @@
 // Base: PGDATABASE (por defecto «prueba»; la del login es «login»).
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import pg from 'pg';
 const RAIZ = process.argv[2], PUERTO = 8091;
-let ultimoEnlace = null;
+let ultimoEnlace = null, googleElegida = null, googleEncendido = false;
 const pool = new pg.Pool({ host: process.env.PGHOST, port: 5445, user: 'postgres', database: process.env.PGDATABASE || 'prueba' }); pool.on('error', e => console.error('pool', e.message));
 const tipos = { '.html':'text/html', '.js':'text/javascript', '.json':'application/json', '.png':'image/png', '.mp4':'video/mp4', '.css':'text/css', '.woff2':'font/woff2' };
 
@@ -85,6 +85,29 @@ async function auth(req, res, url, body){
       if (u.banned_until && new Date(u.banned_until) > new Date()) return malAuth(res, 400, 'user_banned', 'User is banned');
       return json(res, 200, sesion(u));
     }
+    // v122 — «Continuar con Google» imitado. /auth/v1/settings dice si Google
+    // está encendido (apagado hasta la primera llamada a /__google; ?apagar=1 lo
+    // vuelve a apagar). /__google?email=…&nombre=… elige
+    // la cuenta de Google que «escogerá» la persona (o ?cancelar=1); al ir a
+    // /auth/v1/authorize, como Supabase: une Google a la cuenta con ese correo
+    // si ya existe (misma id) o crea una cuenta nueva de Google, y vuelve a
+    // redirect_to con #access_token=…&refresh_token=… (o #error=…).
+    if (url.pathname === '/auth/v1/settings') return json(res, 200, { external: { email: true, google: googleEncendido } });
+    if (url.pathname === '/auth/v1/authorize') {
+      const destino = url.searchParams.get('redirect_to') || '/';
+      const ir = ancla => { res.writeHead(302, { location: destino.split('#')[0] + '#' + ancla }); res.end(); };
+      if (url.searchParams.get('provider') !== 'google' || !googleEncendido) return ir('error=validation_failed&error_description=Unsupported+provider');
+      if (!googleElegida || googleElegida.cancelar) return ir('error=access_denied&error_description=The+user+denied+access');
+      let [u] = await q('select id, email, banned_until, created_at from auth.users where lower(email) = lower($1)', [googleElegida.email]);
+      if (u) await q(`update auth.users set raw_app_meta_data = jsonb_set(raw_app_meta_data, '{providers}', (select to_jsonb(array(select distinct x from jsonb_array_elements_text(coalesce(raw_app_meta_data->'providers','[]')||'["google"]') x)))) where id = $1`, [u.id]);
+      else [u] = await q(`insert into auth.users (instance_id, id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+          values ('00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'authenticated', lower($1), now(),
+                  '{"provider":"google","providers":["google"]}', jsonb_build_object('full_name', $2::text), now(), now())
+          returning id, email, banned_until, created_at`, [googleElegida.email, googleElegida.nombre || '']);
+      if (u.banned_until && new Date(u.banned_until) > new Date()) return ir('error=access_denied&error_code=user_banned&error_description=User+is+banned');
+      const s = sesion(u);
+      return ir(new URLSearchParams({ access_token: s.access_token, expires_at: s.expires_at, expires_in: s.expires_in, refresh_token: s.refresh_token, token_type: 'bearer', provider_token: 'x' }).toString());
+    }
     const d = leerJwt(bearer);
     if (url.pathname === '/auth/v1/logout') return json(res, 204);
     if (!d) return malAuth(res, 401, 'bad_jwt', 'invalid JWT');
@@ -142,6 +165,7 @@ http.createServer(async (req, res) => {
     } catch (e) { console.error(e.message); } finally { await cli.query('reset role').catch(()=>{}); cli.release(); }
     res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"ok":true}'); return;
   }
+  if (url.pathname === '/__google') { googleEncendido = !url.searchParams.get('apagar'); googleElegida = Object.fromEntries(url.searchParams); res.writeHead(200); res.end('ok'); return; }
   if (url.pathname === '/__ultimo_enlace') { res.writeHead(200); res.end(JSON.stringify(ultimoEnlace)); return; }
   let f = path.join(RAIZ, url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname);
   if (!f.startsWith(RAIZ) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
