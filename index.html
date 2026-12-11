@@ -1145,6 +1145,16 @@
     margin-top:8px;
   }
   .auth-btn:active{transform:scale(.98);}
+  /* v122 — «Continuar con Google» primero; la contraseña, debajo y a un toque */
+  .google-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:12px;background:#fff;color:#1f1f1f;border:1px solid #dadce0;font-family:'Archivo',sans-serif;font-weight:700;font-size:16px;padding:15px;border-radius:12px;cursor:pointer;margin-top:8px;}
+  .google-btn svg{width:22px;height:22px;flex:none;}
+  .google-btn:active{transform:scale(.98);}
+  .google-btn:disabled{opacity:.6;}
+  .auth-o{display:flex;align-items:center;gap:12px;margin:20px 0 6px;color:var(--text-dim);font-size:12px;text-transform:uppercase;letter-spacing:.08em;}
+  .auth-o::before,.auth-o::after{content:'';flex:1;border-top:1px solid var(--line);}
+  .auth-conpass{width:100%;background:transparent;color:var(--text);border:1.5px solid var(--line);font-family:'Archivo',sans-serif;font-weight:700;font-size:15px;padding:14px;border-radius:12px;cursor:pointer;margin-top:8px;}
+  .auth-galta{font-size:14px;line-height:1.5;color:var(--text-dim);margin:0 0 14px;}
+  .auth-galta b{color:var(--text);word-break:break-all;}
   .auth-switch{
     text-align:center;margin-top:16px;
     font-size:13px;color:var(--text-dim);
@@ -1563,6 +1573,13 @@
       <img class="auth-logo" id="authLogo" alt="" hidden>
       <p class="kicker marca-nombre"></p>
       <h1 id="authTitle">Entrar</h1>
+      <div id="authGoogleBloque" hidden>
+        <button type="button" class="google-btn" id="authGoogle"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.6 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Continuar con Google</span></button>
+        <p class="auth-o">o</p>
+        <button type="button" class="auth-conpass" id="authConPass">Entrar con contraseña</button>
+      </div>
+      <p class="auth-galta" id="authGaltaTxt" hidden></p>
+      <div id="authPassBloque">
       <div class="auth-field">
         <label>Correo</label>
         <input type="email" id="authEmail" autocomplete="email">
@@ -1592,6 +1609,7 @@
       <button class="auth-btn" id="authSubmit">Entrar</button>
       <p class="auth-forgot" id="authForgot"><span>¿Has olvidado tu contraseña?</span></p>
       <p class="auth-switch" id="authSwitch">¿No tienes cuenta? <span>Crear una</span></p>
+      </div>
       <p class="auth-msg" id="authMsg"></p>
       <p class="auth-legal"><a class="legal-link" href="/legal/" target="_blank" rel="noopener">Privacidad y aviso legal</a></p>
       <div class="pie-app">
@@ -5457,7 +5475,7 @@ const workData = {}; // subId::ejercicio -> { peso, series, reps }
 // v107 — Se entra con el login de Supabase (decisión de Carlos, 21 oct): la
 // librería guarda la sesión en el móvil y la renueva sola; cada llamada lleva
 // esa sesión y la base reconoce a la persona por su cuenta (auth.uid()).
-const APP_VERSION = 121;
+const APP_VERSION = 122;
 const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
 const API_URL = SUPABASE_URL + '/rest/v1/rpc/';
 const API_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
@@ -6523,7 +6541,8 @@ let recuperarSb = null, conSesionRecuperar = false;
 function setAuthMode(mode){
   authMode = mode;
   const txt = { signin: ['Entrar', 'Entrar'], signup: ['Crear cuenta', 'Crear cuenta'],
-    recover: ['Recuperar contraseña', 'Mandarme el enlace'], reset: ['Contraseña nueva', 'Guardar contraseña'] }[mode];
+    recover: ['Recuperar contraseña', 'Mandarme el enlace'], reset: ['Contraseña nueva', 'Guardar contraseña'],
+    galta: ['Crear tu cuenta', 'Crear mi cuenta'] }[mode];
   authTitle.textContent = txt[0];
   authSubmit.textContent = txt[1];
   authEmailField.style.display = mode === 'reset' ? 'none' : 'block';
@@ -6537,10 +6556,139 @@ function setAuthMode(mode){
   authPass2.value = '';
   authSwitch.innerHTML = mode === 'signin'
     ? '¿No tienes cuenta? <span>Crear una</span>'
-    : mode === 'signup' ? '¿Ya tienes cuenta? <span>Entrar</span>' : '<span>Volver a entrar</span>';
+    : mode === 'signup' ? '¿Ya tienes cuenta? <span>Entrar</span>'
+    : mode === 'galta' ? '<span>Usar otra cuenta</span>' : '<span>Volver a entrar</span>';
+  // v122 — crear la cuenta con Google: solo la casilla de la privacidad.
+  if(mode === 'galta'){
+    authEmailField.style.display = 'none';
+    authPassField.style.display = 'none';
+    document.getElementById('authAcepto').style.display = 'flex';
+  }
+  document.getElementById('authGaltaTxt').hidden = mode !== 'galta';
+  pintarEntradaGoogle();
   setAuthMsg('');
 }
+// v122 — Con Google encendido en Supabase, la entrada empieza por «Continuar
+// con Google» y el correo y la contraseña quedan detrás de «Entrar con
+// contraseña». Sin Google (o sin saberlo todavía), como siempre.
+let googleActivo = false, conPassAbierto = false;
+try{ googleActivo = localStorage.getItem('gymbro.google') === '1'; }catch(e){}
+function pintarEntradaGoogle(){
+  const g = googleActivo && authMode === 'signin';
+  document.getElementById('authGoogleBloque').hidden = !g;
+  document.getElementById('authConPass').hidden = !g || conPassAbierto;
+  document.getElementById('authPassBloque').hidden = g && !conPassAbierto;
+}
+fetch(SUPABASE_URL + '/auth/v1/settings', { headers: { apikey: API_KEY } })
+  .then(r => r.ok ? r.json() : null)
+  .then(j => {
+    if(!j) return;
+    googleActivo = !!(j.external && j.external.google);
+    try{ localStorage.setItem('gymbro.google', googleActivo ? '1' : '0'); }catch(e){}
+    pintarEntradaGoogle();
+  }).catch(()=>{});
+document.getElementById('authConPass').addEventListener('click', ()=>{
+  conPassAbierto = true;
+  pintarEntradaGoogle();
+});
+document.getElementById('authGoogle').addEventListener('click', async ()=>{
+  const b = document.getElementById('authGoogle');
+  b.disabled = true;
+  setAuthMsg('Abriendo Google...');
+  try{
+    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: {
+      redirectTo: location.origin + '/?g=' + encodeURIComponent(NEGOCIO),
+      queryParams: { prompt: 'select_account' },
+    } });
+    if(error) throw error;
+  }catch(e){
+    b.disabled = false;
+    setAuthMsg('No se pudo abrir Google. Revisa la conexión e inténtalo de nuevo.', true);
+  }
+  // Si el móvil vuelve atrás sin terminar, el botón vuelve a funcionar.
+  setTimeout(()=>{ b.disabled = false; }, 4000);
+});
+
+// La vuelta de Google: Supabase abre la app con #access_token=… (o #error=…).
+let googleVuelta = null;
+(()=>{
+  const h = new URLSearchParams(location.hash.slice(1));
+  const q = new URLSearchParams(location.search);
+  if(h.get('access_token') && h.get('refresh_token')) googleVuelta = { access_token: h.get('access_token'), refresh_token: h.get('refresh_token') };
+  else if(h.get('error') || q.get('error')) googleVuelta = { error: h.get('error_description') || q.get('error_description') || h.get('error') || q.get('error') };
+  else return;
+  ['error', 'error_code', 'error_description'].forEach(k => q.delete(k));
+  history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));
+})();
+async function salirDeGoogle(msg){
+  await sb.auth.signOut({ scope: 'local' }).catch(()=>{});
+  onLoggedOut();
+  setAuthMode('signin');
+  setAuthMsg(msg, true);
+}
+async function volverDeGoogle(){
+  const v = googleVuelta; googleVuelta = null;
+  authGate.classList.remove('hidden');
+  if(v.error){
+    onLoggedOut();
+    setAuthMsg(/banned/i.test(v.error) ? 'Tu cuenta está de baja en este gimnasio.' : 'No se pudo entrar con Google. Inténtalo otra vez.', true);
+    return;
+  }
+  setAuthMsg('Un momento...');
+  const { data, error } = await sb.auth.setSession(v);
+  if(error || !data.session){ onLoggedOut(); setAuthMsg('No se pudo entrar con Google. Inténtalo otra vez.', true); return; }
+  const email = (data.session.user && data.session.user.email) || '';
+  const nombreGym = (gimnasio && gimnasio.nombre) || 'este gimnasio';
+  let yo;
+  try{ yo = await api('yo_gymbro', {}); }
+  catch(e){
+    if(e.message !== 'SESION_CADUCADA'){ setAuthMsg(textoError(e), true); return; }
+    // Sin cuenta en ningún gimnasio: si el registro es libre, se crea aquí.
+    let abierto = false;
+    try{ abierto = !!(await api('negocio_gymbro', { p_slug: NEGOCIO })).registro_abierto; }catch(e2){}
+    if(!abierto) return salirDeGoogle(`Tu correo ${email} aún no tiene cuenta en ${nombreGym}. Pide en el gimnasio que te den de alta.`);
+    authGaltaCorreo = email;
+    setAuthMode('galta');
+    const t = document.getElementById('authGaltaTxt');
+    t.textContent = '';
+    t.append('Vas a crear tu cuenta en ' + nombreGym + ' con tu Google: ');
+    const b = document.createElement('b'); b.textContent = email; t.append(b, '.');
+    return;
+  }
+  if(yo.negocio && yo.negocio.slug !== NEGOCIO) return salirDeGoogle(`Tu correo ${email} no tiene cuenta en ${nombreGym}.`);
+  try{ localStorage.setItem(SESION_KEY + '.yo', JSON.stringify(usuarioDe(yo))); }catch(e){}
+  setAuthMsg('');
+  onLoggedIn(usuarioDe(yo));
+}
+let authGaltaCorreo = '';
+async function crearCuentaGoogle(){
+  if(!document.getElementById('authAceptoCheck').checked){
+    setAuthMsg('Para crear la cuenta tienes que aceptar la privacidad y el aviso legal.', true);
+    return;
+  }
+  setAuthMsg('Un momento...');
+  authSubmit.disabled = true;
+  try{
+    await api('crear_cuenta_google_gymbro', { p_slug: NEGOCIO });
+    try{
+      const e = await api('legal_estado_gymbro', {});
+      await api('aceptar_legal_gymbro', { p_version: e.version });
+    }catch(e2){ /* si falla, se le vuelve a pedir al entrar */ }
+    const yo = await api('yo_gymbro', {});
+    try{ localStorage.setItem(SESION_KEY + '.yo', JSON.stringify(usuarioDe(yo))); }catch(e){}
+    setAuthMode('signin');
+    onLoggedIn(usuarioDe(yo));
+  }catch(e){
+    if(e.message === 'EMAIL_EN_USO') return salirDeGoogle(`El correo ${authGaltaCorreo} ya tiene una cuenta en otro sitio de autonomIA Lab. Entra con otro correo.`);
+    if(e.message === 'SESION_CADUCADA') return salirDeGoogle('No se pudo entrar con Google. Inténtalo otra vez.');
+    setAuthMsg(textoError(e), true);
+  }finally{
+    authSubmit.disabled = false;
+  }
+}
 authSwitch.addEventListener('click', ()=>{
+  // v122 — crear con Google a medias: se cierra esa sesión de Google.
+  if(authMode === 'galta'){ sb.auth.signOut({ scope: 'local' }).catch(()=>{}); setAuthMode('signin'); return; }
   // Si deja a medias la contraseña nueva del enlace, se cierra esa sesión.
   if(conSesionRecuperar){ conSesionRecuperar = false; sb.auth.signOut({ scope: 'local' }).catch(()=>{}); }
   setAuthMode(authMode === 'signin' ? 'signup' : 'signin');
@@ -6681,6 +6829,7 @@ authSubmit.addEventListener('click', async ()=>{
   const email = authEmail.value.trim().replace(/\.+$/, '');
   const password = authPass.value;
   if(authMode === 'reset') return guardarContrasenaNueva();
+  if(authMode === 'galta') return crearCuentaGoogle();
   if(/\s/.test(email)){ setAuthMsg('El correo tiene un espacio: revísalo.', true); return; }
   if(authMode === 'recover') return pedirEnlaceRecuperar(email);
   if(!email || !password){
@@ -8043,6 +8192,7 @@ function onLoggedOut(){
   // Con un enlace de recuperar contraseña se queda en esa pantalla.
   if(recuperarToken){ authGate.classList.remove('hidden'); return; }
   if(recuperarSb){ abrirEnlaceRecuperar(); return; }
+  if(googleVuelta){ volverDeGoogle(); return; }
   let haySesion = false;
   try{ haySesion = !!(await sb.auth.getSession()).data.session; }catch(e){}
   if(!haySesion){ onLoggedOut(); return; }
