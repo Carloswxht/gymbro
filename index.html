@@ -1487,6 +1487,10 @@
   .rc-ico{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:6px 8px;background:none;border:none;border-radius:8px;color:var(--text-dim);font-family:'Archivo',sans-serif;font-size:12.5px;font-weight:700;cursor:pointer;}
   .rc-ico svg{color:var(--accent);}
   .rc-ico:active{background:var(--panel-2);}
+  /* v120 — editar la guía de casa */
+  .rc-nums.rc-nums-2{grid-template-columns:repeat(2,1fr);}
+  .rc-listo .rc-fabrica{margin-right:auto;background:none;border:none;padding:8px 0;color:var(--text-dim);font-family:'Archivo',sans-serif;font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
+  .rc-listo{align-items:center;gap:10px;}
   /* v117 — rutina de casa y «Tu rutina» en tarjetas */
   .rc-dosis.rc-meta{white-space:normal;text-align:center;max-width:112px;border-radius:12px;padding:4px 10px;font-size:12px;line-height:1.3;}
   .rc-ico{white-space:nowrap;}
@@ -2443,6 +2447,11 @@ function homePosturaItems(){
   return HOME_CATEGORIES.find(c => c.name === 'Postura').items;
 }
 let homeCardioChoice = null; // id del item de Cardio elegido en "Tu rutina"
+// v120 — series y repeticiones (o segundos, minutos, pasos) propias de cada
+// ejercicio de casa: { id: { s: series, v: valor } }. Sin entrada = la guía
+// de fábrica (item.target).
+let homeDosis = {};
+const homeAbiertos = new Set();
 let homePosturaIncluded = null; // Set de ids de Postura incluidos — null = todavía sin decidir
 function ensureHomePosturaIncluded(){
   if(homePosturaIncluded) return;
@@ -2479,6 +2488,34 @@ function homeToggleSet(catName){
   return homeExtraIncluded[catName];
 }
 
+// Lee la guía de fábrica («3 series de 20-30 seg», «30 seg por lado»…) y
+// saca qué se cuenta, cuántas series y el valor de partida para las casillas.
+function homeDosisBase(item){
+  const t = (item.target || '').toLowerCase();
+  const ms = t.match(/(\d+)\s*(series|asaltos)/);
+  const series = ms ? Number(ms[1]) : 1;
+  const seriesLbl = ms && ms[2] === 'asaltos' ? 'Asaltos' : 'Series';
+  const resto = ms ? t.slice(ms.index + ms[0].length) : t;
+  const mv = resto.match(/(\d+)/);
+  const v = mv ? Number(mv[1]) : 10;
+  const unidad = /min/.test(resto) ? 'min' : /seg/.test(resto) ? 's' : /pasos/.test(resto) ? 'pasos' : 'rep';
+  const lado = /por lado/.test(t) ? ' por lado' : /por mano/.test(t) ? ' por mano' : '';
+  return { s: series, v, unidad, lado, seriesLbl };
+}
+const HOME_UNIDAD_LBL = { rep:'Repeticiones', s:'Segundos', min:'Minutos', pasos:'Pasos' };
+function homeDosisActual(item){
+  const b = homeDosisBase(item);
+  const c = homeDosis[item.id];
+  return c ? { ...b, s: c.s, v: c.v, propia: true } : { ...b, propia: false };
+}
+// Texto de la etiqueta: la guía de fábrica, o lo que eligió el socio.
+function homeTargetTxt(item){
+  const d = homeDosisActual(item);
+  if(!d.propia) return item.target;
+  const u = d.unidad === 'rep' ? (d.s > 1 ? '' : ' rep') : d.unidad === 's' ? ' s' : ' ' + d.unidad;
+  return (d.s > 1 ? `${d.s} × ${d.v}` : `${d.v}`) + u + d.lado;
+}
+
 async function persistHomeSetup(){
   if(!currentUser) return;
   ensureHomePosturaIncluded();
@@ -2490,6 +2527,7 @@ async function persistHomeSetup(){
       { user_id: currentUser.id, work_key: '__home_cardio_choice__', series: homeCardioChoice || '' },
       { user_id: currentUser.id, work_key: '__home_postura_included__', reps: JSON.stringify([...homePosturaIncluded]) },
       { user_id: currentUser.id, work_key: '__home_extra_included__', reps: JSON.stringify(extraObj) },
+      { user_id: currentUser.id, work_key: '__home_dosis__', reps: JSON.stringify(homeDosis) },
     ], { onConflict: 'user_id,work_key' });
   }catch(e){
     // si falla, la elección igual queda visible en pantalla, solo no persiste
@@ -4880,7 +4918,7 @@ function homeItemBodyHtml(item){
   return `
     <div class="exec-item-body">
       <p class="exec-note" style="margin-top:0;">${item.desc}</p>
-      <div class="exec-badge">${item.target}</div>
+      <div class="exec-badge">${homeTargetTxt(item)}</div>
       ${verHtml}
     </div>`;
 }
@@ -4947,7 +4985,7 @@ async function finishHomeSession(){
   if(doneList.length === 0) return;
   const resumen = doneList.map(i => ({
     muscleName: i.catName, subName: null, exName: i.name,
-    peso: null, series: null, reps: null, nota: i.target,
+    peso: null, series: null, reps: null, nota: homeTargetTxt(i),
   }));
   const fecha = localDateStr(new Date());
   try{
@@ -5149,7 +5187,7 @@ const workData = {}; // subId::ejercicio -> { peso, series, reps }
 // v107 — Se entra con el login de Supabase (decisión de Carlos, 21 oct): la
 // librería guarda la sesión en el móvil y la renueva sola; cada llamada lleva
 // esa sesión y la base reconoce a la persona por su cuenta (auth.uid()).
-const APP_VERSION = 119;
+const APP_VERSION = 120;
 const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
 const API_URL = SUPABASE_URL + '/rest/v1/rpc/';
 const API_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
@@ -5447,6 +5485,7 @@ async function loadState(){
     checkedSubIds.clear();
     decidedSubIds.clear();
     homeCardioChoice = null;
+    homeDosis = {};
     homePosturaIncluded = null;
     homeExtraIncluded = null;
     donePersisted = null;
@@ -5479,6 +5518,11 @@ async function loadState(){
         }catch(e){ /* si viene corrupto, se tratan como no decididos */ }
       } else if(row.work_key === '__home_cardio_choice__'){
         homeCardioChoice = row.series || null;
+      } else if(row.work_key === '__home_dosis__'){
+        try{
+          const saved = JSON.parse(row.reps || '{}');
+          if(saved && typeof saved === 'object') homeDosis = saved;
+        }catch(e){ /* si viene corrupto, se usan las guías de fábrica */ }
       } else if(row.work_key === '__home_postura_included__'){
         try{
           const saved = JSON.parse(row.reps || 'null');
@@ -6877,6 +6921,8 @@ function homeRowHtml(item, mode, opts){
   const altOpen = isCardio && (isExec ? openHomeCardioAlt : openRoutineSub === 'home-cardio');
   const vid = HOME_VIDEOS[item.name];
   const descOpen = openHomeDesc.has(item.id);
+  const abierto = homeAbiertos.has(item.id);
+  const dz = homeDosisActual(item);
   const ctx = isCardio ? `<p class="rc-ctx"><span class="rc-ctx-sub">Cardio</span> · zona 2 · ritmo en el que puedas hablar</p>` : '';
   if(!included) return `
     <div class="rc-sub rt-row off" data-hid="${item.id}">
@@ -6908,7 +6954,7 @@ function homeRowHtml(item, mode, opts){
       </div>`;
   }
   return `
-    <div class="rc-sub rt-row ${isDone ? 'done' : ''} ${altOpen ? 'open' : ''}" data-hid="${item.id}">
+    <div class="rc-sub rt-row ${isDone ? 'done' : ''} ${altOpen ? 'open' : ''} ${abierto ? 'abierto' : ''}" data-hid="${item.id}">
       ${ctx}
       <div class="rc-ex-line">
         <div class="rc-izq">
@@ -6919,11 +6965,21 @@ function homeRowHtml(item, mode, opts){
           </div>
         </div>
         <div class="rc-lado">
-          <span class="rc-dosis rc-meta">${item.target}</span>
+          <button class="rc-dosis rc-meta" data-hexpand="${item.id}" aria-expanded="${abierto}" aria-label="${homeTargetTxt(item)}. Editar"><span class="rc-dosis-txt">${homeTargetTxt(item)}</span>${rcLapiz}</button>
           ${accion}
         </div>
       </div>
       ${alts}
+      <div class="rc-body" ${abierto ? '' : 'hidden'}>
+        <div class="rc-nums rc-nums-2">
+          <label class="rc-num"><span class="rc-lbl">${dz.seriesLbl}</span><input class="rt-in" data-hf="s" type="text" inputmode="numeric" value="${dz.s}"></label>
+          <label class="rc-num"><span class="rc-lbl">${HOME_UNIDAD_LBL[dz.unidad]}${dz.lado ? dz.lado.replace(' por', ' /') : ''}</span><input class="rt-in" data-hf="v" type="text" inputmode="numeric" value="${dz.v}"></label>
+        </div>
+        <div class="rc-listo">
+          ${dz.propia ? `<button class="rc-fabrica" data-hfabrica="${item.id}">Volver a la de fábrica</button>` : ''}
+          <button class="rt-btn" data-hexpand="${item.id}">Listo</button>
+        </div>
+      </div>
       ${descOpen ? `<div class="rc-how">${item.desc}</div>` : ''}
     </div>`;
 }
@@ -6999,6 +7055,45 @@ function wireHomeTable(container, mode){
       if(url) openVideoModal(url);
     });
   });
+  container.querySelectorAll('[data-hexpand]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const id = btn.dataset.hexpand;
+      const card = btn.closest('.rc-sub');
+      const abrir = !homeAbiertos.has(id);
+      if(abrir) homeAbiertos.add(id); else homeAbiertos.delete(id);
+      card.classList.toggle('abierto', abrir);
+      card.querySelector('.rc-body').hidden = !abrir;
+      card.querySelectorAll('button.rc-dosis').forEach(t => t.setAttribute('aria-expanded', abrir));
+    });
+  });
+  container.querySelectorAll('[data-hf]').forEach(inp=>{
+    inp.addEventListener('change', ()=>{
+      const card = inp.closest('[data-hid]');
+      const item = HOME_LIST.find(i => i.id === card.dataset.hid);
+      if(!item) return;
+      const leer = (f, def)=>{ const n = parseInt(card.querySelector(`[data-hf="${f}"]`).value, 10); return n > 0 && n < 1000 ? n : def; };
+      const d = homeDosisActual(item);
+      const nuevo = { s: leer('s', d.s), v: leer('v', d.v) };
+      card.querySelector('[data-hf="s"]').value = nuevo.s;
+      card.querySelector('[data-hf="v"]').value = nuevo.v;
+      homeDosis[item.id] = nuevo;
+      persistHomeSetup();
+      const tag = card.querySelector('button.rc-dosis');
+      tag.querySelector('.rc-dosis-txt').textContent = homeTargetTxt(item);
+      tag.setAttribute('aria-label', homeTargetTxt(item) + '. Editar');
+      if(!card.querySelector('[data-hfabrica]')){
+        card.querySelector('.rc-body .rc-listo').insertAdjacentHTML('afterbegin', `<button class="rc-fabrica" data-hfabrica="${item.id}">Volver a la de fábrica</button>`);
+        card.querySelector('[data-hfabrica]').addEventListener('click', volverFabrica);
+      }
+    });
+  });
+  function volverFabrica(e){
+    const id = e.currentTarget.dataset.hfabrica;
+    delete homeDosis[id];
+    persistHomeSetup();
+    keepScroll(rerender);
+  }
+  container.querySelectorAll('[data-hfabrica]').forEach(b => b.addEventListener('click', volverFabrica));
   container.querySelectorAll('[data-hdesc]').forEach(btn=>{
     btn.addEventListener('click', ()=>{
       const id = btn.dataset.hdesc;
@@ -7094,7 +7189,7 @@ function homeCardioRowHtml(){
         <div>
           <p class="summary-row-title">Cardio (zona 2)</p>
           <p class="summary-row-desc">El pilar con más evidencia científica para longevidad — elige la opción que vayas a hacer en tus días sin gym.</p>
-          ${chosen ? `<p class="summary-row-ex">${chosen.name} — ${chosen.target}</p>` : ''}
+          ${chosen ? `<p class="summary-row-ex">${chosen.name} — ${homeTargetTxt(chosen)}</p>` : ''}
         </div>
         <svg class="summary-row-edit" viewBox="0 0 24 24" fill="none"><path d="M9 6L15 12L9 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </div>
