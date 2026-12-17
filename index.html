@@ -3576,7 +3576,12 @@ function saveExecNav(){
     // pero el progreso de "Hecho" se perdía por completo: todo lo ya
     // marcado volvía a aparecer como pendiente, y el resumen final solo
     // contaba lo hecho DESPUÉS de volver a abrir la app.
-    localStorage.setItem(EXEC_NAV_KEY, JSON.stringify({ openIdx: openExecIdx, cameFromHome, doneList: [...doneThisSession] }));
+    // v123 — también el día que se está entrenando (accent): al volver de
+    // otra app, Android puede recargar la página y, si los datos del socio
+    // aún no han llegado (mala señal), «Hoy toca» se calculaba con el orden
+    // de días de fábrica y salía otro día (Pecho en vez de Pierna).
+    const accent = execList.length ? execList[0].accent : todayAccent;
+    localStorage.setItem(EXEC_NAV_KEY, JSON.stringify({ openIdx: openExecIdx, cameFromHome, doneList: [...doneThisSession], accent }));
   }catch(e){}
 }
 function clearExecNav(){
@@ -3623,6 +3628,8 @@ function tryRestoreExecution(){
   let saved = null;
   try{ saved = JSON.parse(localStorage.getItem(EXEC_NAV_KEY) || 'null'); }catch(e){ saved = null; }
   if(!saved) return false;
+  // v123 — se sigue con el mismo día que se estaba entrenando.
+  if(saved.accent != null && DAYS.some(d => d.accent === Number(saved.accent))) todayAccent = Number(saved.accent);
   buildExecList();
   if(execList.length === 0){ clearExecNav(); return false; }
   openExecIdx = (Number.isInteger(saved.openIdx) && saved.openIdx >= 0 && saved.openIdx < execList.length)
@@ -5475,7 +5482,7 @@ const workData = {}; // subId::ejercicio -> { peso, series, reps }
 // v107 — Se entra con el login de Supabase (decisión de Carlos, 21 oct): la
 // librería guarda la sesión en el móvil y la renueva sola; cada llamada lleva
 // esa sesión y la base reconoce a la persona por su cuenta (auth.uid()).
-const APP_VERSION = 122;
+const APP_VERSION = 123;
 const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
 const API_URL = SUPABASE_URL + '/rest/v1/rpc/';
 const API_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
@@ -5909,6 +5916,16 @@ async function recargarDatos(){
   await loadState();
   if(!datosCargados) return;
   showToast('Progreso cargado ✓');
+  // v123 — en pleno entreno no se cambia de día: se rehace la lista del
+  // mismo día con los ejercicios y pesos del socio, sin perder lo «Hecho».
+  if(currentView === 'execution' && execList.length){
+    const hechos = new Set(doneThisSession);
+    todayAccent = execList[0].accent;
+    buildExecList();
+    doneThisSession = new Set([...recoverDoneForExecList(execList), ...[...hechos].filter(id => execList.some(i => i.subId === id))]);
+    renderExecList();
+    return;
+  }
   todayAccent = await getNextDayAccent();
   if(currentView === 'home') renderHome();
 }
