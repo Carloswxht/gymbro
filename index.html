@@ -1072,6 +1072,9 @@
     padding:24px;
   }
   #authGate.hidden{display:none;}
+  /* v124 — con una sesión guardada no se enseña la entrada mientras se
+     comprueba: solo el logo y el nombre del gimnasio, y se abre la app. */
+  html.abriendo #authGate .auth-box > :not(.auth-logo):not(.kicker){display:none !important;}
   .auth-box{width:100%;max-width:360px;}
   .auth-box .kicker{margin-bottom:6px;}
   .auth-logo{display:block;width:64px;height:64px;border-radius:16px;object-fit:cover;margin:0 0 14px;}
@@ -1567,6 +1570,18 @@
 </style>
 </head>
 <body>
+  <script>
+  // v124 — si este móvil ya tiene una sesión de este gimnasio, la pantalla de
+  // entrar no se enseña mientras se comprueba (antes salían la contraseña y
+  // Google un momento antes de abrir la app).
+  try{
+    var gAbr = (new URLSearchParams(location.search).get('g') || '').toLowerCase();
+    if(gAbr && localStorage.getItem('gymbro.sb.' + gAbr) && !/token_hash=|recuperar=|access_token=|error=/.test(location.search + location.hash)){
+      document.documentElement.classList.add('abriendo');
+      setTimeout(function(){ document.documentElement.classList.remove('abriendo'); }, 10000);
+    }
+  }catch(e){}
+  </script>
 
   <div id="authGate">
     <div class="auth-box">
@@ -5482,7 +5497,7 @@ const workData = {}; // subId::ejercicio -> { peso, series, reps }
 // v107 — Se entra con el login de Supabase (decisión de Carlos, 21 oct): la
 // librería guarda la sesión en el móvil y la renueva sola; cada llamada lleva
 // esa sesión y la base reconoce a la persona por su cuenta (auth.uid()).
-const APP_VERSION = 123;
+const APP_VERSION = 124;
 const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
 const API_URL = SUPABASE_URL + '/rest/v1/rpc/';
 const API_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
@@ -6645,7 +6660,7 @@ async function salirDeGoogle(msg){
 }
 async function volverDeGoogle(){
   const v = googleVuelta; googleVuelta = null;
-  authGate.classList.remove('hidden');
+  authGate.classList.remove('hidden'); document.documentElement.classList.remove('abriendo');
   if(v.error){
     onLoggedOut();
     setAuthMsg(/banned/i.test(v.error) ? 'Tu cuenta está de baja en este gimnasio.' : 'No se pudo entrar con Google. Inténtalo otra vez.', true);
@@ -6734,7 +6749,7 @@ authForgot.addEventListener('click', ()=> setAuthMode('recover'));
   setAuthMsg('Comprobando el enlace...');
 })();
 async function abrirEnlaceRecuperar(){
-  authGate.classList.remove('hidden');
+  authGate.classList.remove('hidden'); document.documentElement.classList.remove('abriendo');
   authSubmit.disabled = true;
   const caducado = ()=>{
     setAuthMode('recover');
@@ -8187,7 +8202,7 @@ function onLoggedOut(){
   entrenosCache = null;
   try{ localStorage.removeItem(SESION_KEY + '.yo'); }catch(e){}
   lastSavedRows = new Map();
-  authGate.classList.remove('hidden');
+  authGate.classList.remove('hidden'); document.documentElement.classList.remove('abriendo');
   setAuthMsg('');
   const profileEmail = document.getElementById('profileEmail');
   if(profileEmail) profileEmail.textContent = '';
@@ -8207,7 +8222,7 @@ function onLoggedOut(){
 // entreno. v107 — la sesión es la de Supabase (la librería la renueva sola).
 (async ()=>{
   // Con un enlace de recuperar contraseña se queda en esa pantalla.
-  if(recuperarToken){ authGate.classList.remove('hidden'); return; }
+  if(recuperarToken){ authGate.classList.remove('hidden'); document.documentElement.classList.remove('abriendo'); return; }
   if(recuperarSb){ abrirEnlaceRecuperar(); return; }
   if(googleVuelta){ volverDeGoogle(); return; }
   let haySesion = false;
