@@ -1072,6 +1072,9 @@
     padding:24px;
   }
   #authGate.hidden{display:none;}
+  /* v124 — con una sesión guardada no se enseña la entrada mientras se
+     comprueba: solo el logo y el nombre del gimnasio, y se abre la app. */
+  html.abriendo #authGate .auth-box > :not(.auth-logo):not(.kicker){display:none !important;}
   .auth-box{width:100%;max-width:360px;}
   .auth-box .kicker{margin-bottom:6px;}
   .auth-logo{display:block;width:64px;height:64px;border-radius:16px;object-fit:cover;margin:0 0 14px;}
@@ -1531,6 +1534,8 @@
   .rt-row.done .rc-ex-name{color:var(--text-dim);}
   /* v118 — lo hecho se apaga; lo que falta queda con su color */
   .rc-sub.rt-row.done{background:rgba(0,0,0,.28);}
+  .rc-sub.rt-row.done .rc-lapiz,.rc-sub.rt-row.done .rc-nw svg{display:none;}
+  .rc-sub.rt-row.done button.rc-dosis,.rc-sub.rt-row.done button.rc-ex-name{cursor:default;}
   .rc-sub.rt-row.done .rc-ctx,.rc-sub.rt-row.done .rc-acc,.rc-sub.rt-row.done .rc-dosis{opacity:.35;}
   .rc-sub.rt-row.done .rc-ex-name{opacity:.6;font-weight:700;}
   .rc-sub.rt-row.done button.rc-ex-name .rc-nw > svg{opacity:0;}
@@ -1567,6 +1572,18 @@
 </style>
 </head>
 <body>
+  <script>
+  // v124 — si este móvil ya tiene una sesión de este gimnasio, la pantalla de
+  // entrar no se enseña mientras se comprueba (antes salían la contraseña y
+  // Google un momento antes de abrir la app).
+  try{
+    var gAbr = (new URLSearchParams(location.search).get('g') || '').toLowerCase();
+    if(gAbr && localStorage.getItem('gymbro.sb.' + gAbr) && !/token_hash=|recuperar=|access_token=|error=/.test(location.search + location.hash)){
+      document.documentElement.classList.add('abriendo');
+      setTimeout(function(){ document.documentElement.classList.remove('abriendo'); }, 10000);
+    }
+  }catch(e){}
+  </script>
 
   <div id="authGate">
     <div class="auth-box">
@@ -3925,11 +3942,34 @@ function openExecItemBody(idx){
   el.insertAdjacentHTML('beforeend', execItemBodyHtml(item));
   wireOpenExecItem(item, idx);
 }
+// v125 — Carlos: lo marcado «Hecho» ya no se cambia (peso, repeticiones,
+// series, ejercicio). Para cambiarlo, se toca «Hecho» (vuelve a «Pendiente»).
+// «Técnica», «Progreso» y «Cómo hacerlo» se pueden seguir mirando.
+const EDITA_HECHO = '[data-expand],[data-hexpand],[data-toggle],[data-htoggle],[data-opt],[data-hopt],[data-hf],[data-hfabrica],[data-hcardio],.rt-in,.rc-alt';
+function bloqueadoPorHecho(t){
+  if(!t || !t.closest || !t.closest('.rc-sub.done')) return false;
+  if(t.closest('.rt-check, .rc-acc')) return false;
+  return !!t.closest(EDITA_HECHO);
+}
+document.addEventListener('click', e=>{
+  if(!bloqueadoPorHecho(e.target)) return;
+  e.preventDefault(); e.stopPropagation();
+  showToast('Está hecho. Para cambiarlo, toca «Hecho» y vuelve a Pendiente.');
+}, true);
+document.addEventListener('focusin', e=>{ if(bloqueadoPorHecho(e.target)) e.target.blur(); }, true);
 function setExecItemDone(idx, isDone){
   const item = execList[idx];
   const el = item ? execCard.querySelector(`.rt-row[data-sub="${item.subId}"]`) : null;
   if(!el) return;
   el.classList.toggle('done', isDone);
+  // v125 — al marcar «Hecho» se cierra lo que estuviera abierto.
+  if(isDone){
+    execAbiertos.delete(item.subId);
+    el.classList.remove('abierto', 'open');
+    const body = el.querySelector('.rc-body'); if(body) body.hidden = true;
+    const tag = el.querySelector('button.rc-dosis'); if(tag) tag.setAttribute('aria-expanded', 'false');
+    if(openExecAltSub === item.subId){ openExecAltSub = null; const alt = el.querySelector('.rc-alt'); if(alt) alt.remove(); }
+  }
   const box = el.querySelector('.rt-check-box');
   if(box) box.innerHTML = isDone ? EXEC_CHECK_SVG : '';
   const label = el.querySelector('.rt-check-label');
@@ -5268,7 +5308,7 @@ function toggleHomeDone(idx){
   const item = HOME_LIST[idx];
   if(!item) return;
   if(doneHomeSession.has(item.id)) doneHomeSession.delete(item.id);
-  else doneHomeSession.add(item.id);
+  else { doneHomeSession.add(item.id); homeAbiertos.delete(item.id); }
   renderHomeRoutineList();
   if(homeAllDone()) showToast('¡Todo hecho! Toca Finalizar para guardar tu sesión.', true);
   requestAnimationFrame(()=> window.scrollTo(0, scrollY));
@@ -5482,7 +5522,7 @@ const workData = {}; // subId::ejercicio -> { peso, series, reps }
 // v107 — Se entra con el login de Supabase (decisión de Carlos, 21 oct): la
 // librería guarda la sesión en el móvil y la renueva sola; cada llamada lleva
 // esa sesión y la base reconoce a la persona por su cuenta (auth.uid()).
-const APP_VERSION = 123;
+const APP_VERSION = 125;
 const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
 const API_URL = SUPABASE_URL + '/rest/v1/rpc/';
 const API_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
@@ -6645,7 +6685,7 @@ async function salirDeGoogle(msg){
 }
 async function volverDeGoogle(){
   const v = googleVuelta; googleVuelta = null;
-  authGate.classList.remove('hidden');
+  authGate.classList.remove('hidden'); document.documentElement.classList.remove('abriendo');
   if(v.error){
     onLoggedOut();
     setAuthMsg(/banned/i.test(v.error) ? 'Tu cuenta está de baja en este gimnasio.' : 'No se pudo entrar con Google. Inténtalo otra vez.', true);
@@ -6734,7 +6774,7 @@ authForgot.addEventListener('click', ()=> setAuthMode('recover'));
   setAuthMsg('Comprobando el enlace...');
 })();
 async function abrirEnlaceRecuperar(){
-  authGate.classList.remove('hidden');
+  authGate.classList.remove('hidden'); document.documentElement.classList.remove('abriendo');
   authSubmit.disabled = true;
   const caducado = ()=>{
     setAuthMode('recover');
@@ -7077,8 +7117,9 @@ function routineTableRowHtml(sub, mode){
   const reps = rtFirstNum(w.reps != null ? w.reps : guide.reps, 10);
   const series = rtFirstNum(w.series != null ? w.series : guide.series, 3);
   const isTime = !!guide.repsLabel;
-  const isOpen = included && (isExec ? openExecAltSub : openRoutineSub) === sub.id;
   const isDone = isExec && doneThisSession.has(sub.id);
+  // v125 — lo «Hecho» queda cerrado y no se puede cambiar.
+  const isOpen = included && !isDone && (isExec ? openExecAltSub : openRoutineSub) === sub.id;
   return execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone, mode, included);
 }
 
@@ -7127,7 +7168,7 @@ function execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone
         <div class="rc-lado"><button class="rt-opt add" data-opt="${sub.id}">+ Añadir a mi rutina</button></div>
       </div>
     </div>`;
-  const abierto = (isExec ? execAbiertos : rutinaAbiertos).has(sub.id);
+  const abierto = !isDone && (isExec ? execAbiertos : rutinaAbiertos).has(sub.id);
   const accion = isExec
     ? `<button class="rt-check" data-done="${sub.id}"><span class="rt-check-box">${isDone ? EXEC_CHECK_SVG : ''}</span><span class="rt-check-label">${isDone ? 'Hecho' : 'Pendiente'}</span></button>`
     : `<button class="rt-opt" data-opt="${sub.id}">Quitar</button>`;
@@ -7362,10 +7403,10 @@ function homeRowHtml(item, mode, opts){
   const set = isCardio ? null : homeToggleSet(item.catName);
   const included = isCardio ? true : set.has(item.id);
   const isDone = isExec && doneHomeSession.has(item.id);
-  const altOpen = isCardio && (isExec ? openHomeCardioAlt : openRoutineSub === 'home-cardio');
+  const altOpen = isCardio && !isDone && (isExec ? openHomeCardioAlt : openRoutineSub === 'home-cardio');
   const vid = HOME_VIDEOS[item.name];
   const descOpen = openHomeDesc.has(item.id);
-  const abierto = homeAbiertos.has(item.id);
+  const abierto = !isDone && homeAbiertos.has(item.id);
   const dz = homeDosisActual(item);
   const ctx = isCardio ? `<p class="rc-ctx"><span class="rc-ctx-sub">Cardio</span> · zona 2 · ritmo en el que puedas hablar</p>` : '';
   if(!included) return `
@@ -8187,7 +8228,7 @@ function onLoggedOut(){
   entrenosCache = null;
   try{ localStorage.removeItem(SESION_KEY + '.yo'); }catch(e){}
   lastSavedRows = new Map();
-  authGate.classList.remove('hidden');
+  authGate.classList.remove('hidden'); document.documentElement.classList.remove('abriendo');
   setAuthMsg('');
   const profileEmail = document.getElementById('profileEmail');
   if(profileEmail) profileEmail.textContent = '';
@@ -8207,7 +8248,7 @@ function onLoggedOut(){
 // entreno. v107 — la sesión es la de Supabase (la librería la renueva sola).
 (async ()=>{
   // Con un enlace de recuperar contraseña se queda en esa pantalla.
-  if(recuperarToken){ authGate.classList.remove('hidden'); return; }
+  if(recuperarToken){ authGate.classList.remove('hidden'); document.documentElement.classList.remove('abriendo'); return; }
   if(recuperarSb){ abrirEnlaceRecuperar(); return; }
   if(googleVuelta){ volverDeGoogle(); return; }
   let haySesion = false;
