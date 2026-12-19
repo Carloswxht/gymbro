@@ -438,7 +438,7 @@
   .exec-done-btn svg{width:19px;height:19px;flex-shrink:0;}
   .exec-done-btn:active{opacity:.75;}
 
-  #view-exercises, #view-execution, #view-checklist, #view-stats, #view-stats-daily, #view-stats-period, #view-stats-exercise, #view-stats-pdf, #view-store, #view-onboarding, #view-split-picker, #view-day-order, #view-routine-summary, #view-home-routine{display:none;}
+  #view-exercises, #view-execution, #view-checklist, #view-stats, #view-stats-daily, #view-stats-period, #view-stats-exercise, #view-stats-pdf, #view-stats-cal, #view-store, #view-onboarding, #view-split-picker, #view-day-order, #view-routine-summary, #view-home-routine{display:none;}
 
   #welcomeBack:empty{display:none;}
   .welcome-back{
@@ -499,6 +499,33 @@
   .stats-option .so-desc{font-size:12.5px;color:var(--text-dim);margin:0;line-height:1.4;}
   .stats-option.so-with-icon{display:flex;align-items:center;gap:14px;}
   .stats-option .so-icon{width:22px;height:22px;color:var(--day1);flex-shrink:0;}
+
+  /* v126 — Calendario de entrenos */
+  .cal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 14px;}
+  .cal-head h3{font-family:'Archivo Black',sans-serif;font-size:19px;margin:0;text-align:center;flex:1;}
+  .cal-nav{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;}
+  .cal-nav:disabled{opacity:.3;cursor:default;}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;}
+  .cal-wd{font-size:11px;font-weight:700;color:var(--text-dim);text-align:center;text-transform:uppercase;padding:0 0 4px;}
+  .cal-d{aspect-ratio:1;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Archivo',sans-serif;font-weight:700;font-size:15px;border:1.5px solid transparent;background:transparent;color:var(--text);padding:0;position:relative;min-width:0;}
+  .cal-d.vacio{visibility:hidden;}
+  .cal-d.futuro{color:var(--text-dim);opacity:.35;}
+  .cal-d.falta{background:var(--panel);color:var(--text-dim);border-color:var(--line);}
+  .cal-d.falta::after{content:'';position:absolute;bottom:6px;width:12px;height:2px;border-radius:2px;background:#E5484D;opacity:.75;}
+  .cal-d.hecho{background:var(--cal-c);color:var(--ink);cursor:pointer;}
+  .cal-d.hecho .cal-ok{font-size:10px;line-height:1;margin-top:1px;}
+  .cal-d.hoy{border-color:var(--text);}
+  .cal-d.sel{outline:2.5px solid var(--text);outline-offset:2px;}
+  .cal-resumen{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0 12px;}
+  .cal-cifra{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;}
+  .cal-cifra b{display:block;font-family:'Archivo Black',sans-serif;font-size:26px;line-height:1.1;}
+  .cal-cifra span{font-size:12.5px;color:var(--text-dim);}
+  .cal-cifra.si b{color:var(--day2);}
+  .cal-cifra.no b{color:#E5484D;}
+  .cal-leyenda{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:12.5px;color:var(--text-dim);margin:4px 0 14px;}
+  .cal-leyenda i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px;}
+  .cal-detalle{display:flex;flex-direction:column;gap:10px;}
+  .cal-detalle .history-card{width:auto;}
 
   /* v121 — Guardar historial en PDF */
   .pdf-presets{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;}
@@ -1962,6 +1989,13 @@
         <p class="so-name">Por ejercicio</p>
         <p class="so-desc">El progreso de peso, series y repeticiones de cada ejercicio que has hecho.</p>
       </div>
+      <div class="stats-option so-with-icon" id="statsCalBtn">
+        <svg class="so-icon" viewBox="0 0 24 24" fill="none"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m9 15 2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div>
+          <p class="so-name">Calendario</p>
+          <p class="so-desc">Los días que entrenaste y los que no, mes a mes.</p>
+        </div>
+      </div>
       <div class="stats-option so-with-icon" id="statsPdfBtn">
         <svg class="so-icon" viewBox="0 0 24 24" fill="none"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v5h5" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 11v6M9.5 14.5 12 17l2.5-2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <div>
@@ -2001,6 +2035,24 @@
       <h2>Por semana y mes</h2>
     </div>
     <div id="statsPeriodContent"></div>
+  </div>
+
+  <div id="view-stats-cal">
+    <div class="ex-topbar">
+      <button class="back-btn" id="statsCalBackBtn" aria-label="Volver">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M15 6L9 12L15 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <h2>Calendario</h2>
+    </div>
+    <div class="cal-head">
+      <button type="button" class="cal-nav" id="calPrev" aria-label="Mes anterior"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M15 6L9 12L15 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <h3 id="calMes"></h3>
+      <button type="button" class="cal-nav" id="calNext" aria-label="Mes siguiente"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M9 6L15 12L9 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="cal-resumen" id="calResumen"></div>
+    <div class="cal-leyenda" id="calLeyenda"></div>
+    <div class="cal-detalle" id="calDetalle"></div>
   </div>
 
   <div id="view-stats-pdf">
@@ -4265,6 +4317,7 @@ const viewStatsDaily = document.getElementById('view-stats-daily');
 const viewStatsPeriod = document.getElementById('view-stats-period');
 const viewStatsExercise = document.getElementById('view-stats-exercise');
 const viewStatsPdf = document.getElementById('view-stats-pdf');
+const viewStatsCal = document.getElementById('view-stats-cal');
 const viewStore = document.getElementById('view-store');
 const viewOnboarding = document.getElementById('view-onboarding');
 const viewSplitPicker = document.getElementById('view-split-picker');
@@ -4377,6 +4430,7 @@ function restoreView(view, extra){
     case 'stats-period': goToStatsPeriod(); break;
     case 'stats-exercise': goToStatsExercise(); break;
     case 'stats-pdf': goToStatsPdf(); break;
+    case 'stats-cal': goToStatsCal(); break;
     case 'store': goToStore(); break;
     case 'onboarding': goToOnboarding(); break;
     case 'split-picker': goToSplitPicker(); break;
@@ -4416,6 +4470,7 @@ function hideAllViews(){
   viewStatsPeriod.style.display = 'none';
   viewStatsExercise.style.display = 'none';
   viewStatsPdf.style.display = 'none';
+  viewStatsCal.style.display = 'none';
   viewStore.style.display = 'none';
   viewOnboarding.style.display = 'none';
   viewSplitPicker.style.display = 'none';
@@ -4660,6 +4715,136 @@ async function renderStatsDaily(){
   }catch(e){
     el.innerHTML = '';
   }
+}
+
+// ---- v126 — Progreso > Calendario: cada mes con los días entrenados en
+// el color de su día (casa en gris claro) y los días que ya pasaron sin
+// entrenar marcados, para ver de un vistazo qué días faltaron. Tocar un día
+// entrenado enseña debajo lo que se hizo. ----
+let calMes = null;        // 'AAAA-MM'
+let calSel = null;        // 'AAAA-MM-DD' elegido
+let calEntrenos = null;   // { 'AAAA-MM-DD': [entrenos] }
+let calPrimero = null;    // fecha del primer entreno
+
+function goToStatsCal(mes){
+  hideAllViews();
+  viewStatsCal.style.display = 'block';
+  currentView = 'stats-cal';
+  continueBtn.style.visibility = 'hidden';
+  const hoy = new Date();
+  calMes = /^\d{4}-\d{2}$/.test(mes || '') ? mes : localDateStr(hoy).slice(0,7);
+  calSel = null;
+  calEntrenos = null;
+  window.scrollTo(0,0);
+  pushNav();
+  cargarCalendario();
+}
+
+async function cargarCalendario(){
+  const grid = document.getElementById('calGrid');
+  if(!currentUser){ grid.innerHTML = ''; return; }
+  if(!calEntrenos) grid.innerHTML = `<p class="history-empty" style="grid-column:1/-1;">Cargando...</p>`;
+  const { data, error } = await selEntrenos({ orden: 'asc' });
+  if(error && !calEntrenos){
+    grid.innerHTML = `<p class="history-empty" style="grid-column:1/-1;">No se pudo cargar tu historial. Prueba otra vez con señal.</p>`;
+    return;
+  }
+  if(data){
+    calEntrenos = {};
+    data.forEach(s=>{ (calEntrenos[s.fecha] = calEntrenos[s.fecha] || []).push(s); });
+    calPrimero = data.length ? data[0].fecha : null;
+  }
+  pintarCalendario();
+}
+
+function calMover(n){
+  const [y, m] = calMes.split('-').map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  calMes = localDateStr(d).slice(0,7);
+  calSel = null;
+  pintarCalendario();
+}
+
+function calColor(s){
+  if(s.tipo === 'casa') return 'var(--text-dim)';
+  return s.dia ? `var(--day${s.dia})` : 'var(--day1)';
+}
+
+function pintarCalendario(){
+  const grid = document.getElementById('calGrid');
+  const ents = calEntrenos || {};
+  const hoyStr = localDateStr(new Date());
+  const mesHoy = hoyStr.slice(0,7);
+  const [y, m] = calMes.split('-').map(Number);
+  const primero = new Date(y, m - 1, 1);
+  const diasMes = new Date(y, m, 0).getDate();
+  const titulo = primero.toLocaleDateString('es-ES', { month:'long', year:'numeric' });
+  document.getElementById('calMes').textContent = titulo.charAt(0).toUpperCase() + titulo.slice(1);
+  document.getElementById('calNext').disabled = calMes >= mesHoy;
+  const mesPrimero = calPrimero ? calPrimero.slice(0,7) : mesHoy;
+  document.getElementById('calPrev').disabled = calMes <= mesPrimero;
+  // Los días cuentan desde el primer entreno: antes no había nada que hacer.
+  const desdeCuenta = calPrimero || hoyStr;
+  const hueco = (primero.getDay() + 6) % 7;  // lunes primero
+  let html = ['L','M','X','J','V','S','D'].map(w => `<div class="cal-wd">${w}</div>`).join('');
+  for(let i = 0; i < hueco; i++) html += `<div class="cal-d vacio"></div>`;
+  let hechos = 0, faltan = 0;
+  for(let d = 1; d <= diasMes; d++){
+    const f = `${calMes}-${String(d).padStart(2,'0')}`;
+    const lista = ents[f];
+    const cls = ['cal-d'];
+    let attrs = '', extra = '';
+    if(f === hoyStr) cls.push('hoy');
+    if(lista && lista.length){
+      cls.push('hecho'); hechos++;
+      if(f === calSel) cls.push('sel');
+      const colores = [...new Set(lista.map(calColor))];
+      const fondo = colores.length > 1 ? `linear-gradient(135deg, ${colores[0]} 50%, ${colores[1]} 50%)` : colores[0];
+      attrs = ` data-f="${f}" style="--cal-c:${fondo};" role="button" aria-label="${d}: entrenaste"`;
+      extra = `<span class="cal-ok">✓</span>`;
+    }else if(f > hoyStr){
+      cls.push('futuro');
+    }else if(f >= desdeCuenta && f < hoyStr){
+      cls.push('falta'); faltan++;
+      attrs = ` aria-label="${d}: sin entrenar"`;
+    }
+    html += `<div class="${cls.join(' ')}"${attrs}>${d}${extra}</div>`;
+  }
+  grid.innerHTML = html;
+  const esteMes = calMes === mesHoy;
+  document.getElementById('calResumen').innerHTML =
+    `<div class="cal-cifra si"><b>${hechos}</b><span>${hechos === 1 ? 'día entrenado' : 'días entrenados'}</span></div>` +
+    `<div class="cal-cifra no"><b>${faltan}</b><span>${faltan === 1 ? 'día sin entrenar' : 'días sin entrenar'}${esteMes ? ' (hasta ayer)' : ''}</span></div>`;
+  const usados = new Set();
+  Object.keys(ents).filter(f => f.startsWith(calMes)).forEach(f => ents[f].forEach(s => usados.add(s.tipo === 'casa' ? 'casa' : String(s.dia || 1))));
+  let ley = DAYS.filter(dd => usados.has(String(dd.accent))).map(dd => `<span><i style="background:var(--day${dd.accent})"></i>${dd.name}</span>`).join('');
+  if(usados.has('casa')) ley += `<span><i style="background:var(--text-dim)"></i>En casa</span>`;
+  ley += `<span><i style="background:var(--panel);border:1.5px solid var(--line);box-sizing:border-box;border-bottom:2px solid #E5484D;"></i>Sin entrenar</span>`;
+  document.getElementById('calLeyenda').innerHTML = ley;
+  const det = document.getElementById('calDetalle');
+  const lista = calSel ? ents[calSel] : null;
+  if(!lista){
+    det.innerHTML = hechos ? `<p class="board-hint" style="margin:0;">Toca un día en color para ver lo que hiciste.</p>` : '';
+    return;
+  }
+  const fecha = new Date(calSel + 'T00:00:00').toLocaleDateString('es-ES', { weekday:'long', day:'numeric', month:'long' });
+  det.innerHTML = lista.map(s=>{
+    const musculos = [...new Set((s.resumen || []).map(i => i.muscleName).filter(Boolean))].join(', ');
+    const ejercicios = (s.resumen || []).map(e=>{
+      const bits = [];
+      if(e.series) bits.push(`${e.series} series`);
+      if(e.reps) bits.push(`${e.reps} reps`);
+      if(e.peso != null) bits.push(`${e.peso}lb`);
+      const detalle = e.nota ? e.nota : bits.join(' · ');
+      return `<div class="hc-exercise"><p class="hc-exercise-detail">${e.exName || e.subName || e.muscleName || ''}${detalle ? ' — ' + detalle : ''}</p></div>`;
+    }).join('');
+    return `<div class="history-card">
+      <p class="hc-date">${fecha}</p>
+      <p class="hc-day" style="color:${calColor(s)};">${s.tipo === 'casa' ? 'En casa' : (musculos || 'Entreno')}</p>
+      <div class="hc-divider"></div>
+      ${ejercicios}
+    </div>`;
+  }).join('');
 }
 
 // ---- v121 — Progreso > Guardar historial en PDF: todo lo hecho o las
@@ -5522,7 +5707,7 @@ const workData = {}; // subId::ejercicio -> { peso, series, reps }
 // v107 — Se entra con el login de Supabase (decisión de Carlos, 21 oct): la
 // librería guarda la sesión en el móvil y la renueva sola; cada llamada lleva
 // esa sesión y la base reconoce a la persona por su cuenta (auth.uid()).
-const APP_VERSION = 125;
+const APP_VERSION = 126;
 const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
 const API_URL = SUPABASE_URL + '/rest/v1/rpc/';
 const API_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
@@ -6027,6 +6212,16 @@ document.getElementById('statsDailyBackBtn').addEventListener('click', ()=> hist
 document.getElementById('statsPeriodBackBtn').addEventListener('click', ()=> history.back());
 document.getElementById('statsExerciseBackBtn').addEventListener('click', ()=> history.back());
 document.getElementById('statsPdfBtn').addEventListener('click', goToStatsPdf);
+document.getElementById('statsCalBtn').addEventListener('click', ()=> goToStatsCal());
+document.getElementById('statsCalBackBtn').addEventListener('click', ()=> history.back());
+document.getElementById('calPrev').addEventListener('click', ()=> calMover(-1));
+document.getElementById('calNext').addEventListener('click', ()=> calMover(1));
+document.getElementById('calGrid').addEventListener('click', e=>{
+  const b = e.target.closest('.cal-d.hecho'); if(!b) return;
+  calSel = calSel === b.dataset.f ? null : b.dataset.f;
+  pintarCalendario();
+  if(calSel) document.getElementById('calDetalle').scrollIntoView({ behavior:'smooth', block:'nearest' });
+});
 document.getElementById('statsPdfBackBtn').addEventListener('click', ()=> history.back());
 document.querySelectorAll('#pdfPresets button').forEach(b => b.addEventListener('click', ()=> pdfPonerPreset(b.dataset.preset)));
 ['pdfDesde','pdfHasta'].forEach(id => document.getElementById(id).addEventListener('change', ()=>{
