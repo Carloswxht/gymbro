@@ -1206,6 +1206,15 @@
      del navegador no deja cambiar la letra), letra grande y una sola frase. */
   .fin-confirm{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:24px 20px;}
   .fin-confirm[hidden]{display:none;}
+  /* v127 — Quitar un ejercicio del entreno: solo hoy o para siempre */
+  .quitar-box .fin-txt{font-size:21px;margin-bottom:6px;}
+  .quitar-box .q-ex{font-size:15px;color:var(--text-dim);text-align:center;margin:0 0 20px;line-height:1.35;}
+  .quitar-box .q-op{display:block;width:100%;text-align:left;font-family:'Archivo',sans-serif;background:transparent;color:var(--text);border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 10px;cursor:pointer;}
+  .quitar-box .q-op b{display:block;font-size:17px;margin-bottom:3px;}
+  .quitar-box .q-op span{display:block;font-size:13px;color:var(--text-dim);line-height:1.35;}
+  .quitar-box .q-op[hidden]{display:none;}
+  .quitar-box .q-no{display:block;width:100%;font-family:'Archivo',sans-serif;font-weight:700;font-size:16px;background:none;border:none;color:var(--text-dim);padding:12px;cursor:pointer;}
+  .rc-ico.rc-quitar svg{color:var(--text-dim);}
   .fin-confirm .fin-box{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:26px 22px 20px;box-sizing:border-box;}
   .fin-confirm .fin-txt{font-family:'Archivo',sans-serif;font-weight:700;font-size:24px;line-height:1.3;color:var(--text);text-align:center;margin:0 0 24px;}
   .fin-confirm .fin-btns{display:flex;gap:10px;}
@@ -1678,6 +1687,16 @@
         <button type="button" id="finNo">No</button>
         <button type="button" id="finSi">Sí, terminé</button>
       </div>
+    </div>
+  </div>
+
+  <div class="fin-confirm" id="quitarConfirm" hidden role="dialog" aria-modal="true" aria-labelledby="quitarTxt">
+    <div class="fin-box quitar-box">
+      <p class="fin-txt" id="quitarTxt">¿Quitar este ejercicio?</p>
+      <p class="q-ex" id="quitarEx"></p>
+      <button type="button" class="q-op" id="quitarHoy"><b>Solo hoy</b><span id="quitarHoyTxt">Lo quitas de este entreno. El próximo día vuelve a salir.</span></button>
+      <button type="button" class="q-op" id="quitarSiempre"><b>Para siempre</b><span>Sale de tu rutina. Puedes volver a añadirlo en «Tu rutina».</span></button>
+      <button type="button" class="q-no" id="quitarNo">Cancelar</button>
     </div>
   </div>
 
@@ -3896,6 +3915,11 @@ function buildExecList(){
     const dayObj = DAYS.find(d=>d.name === sub.dayName);
     execList.push({ subId: sub.id, muscleName: sub.muscleName, subName: sub.name, exName, accent: dayObj ? dayObj.accent : 1 });
   });
+  // v127 — fuera lo quitado «solo hoy» de este día.
+  if(execList.length){
+    const fuera = quitadosGym(execList[0].accent);
+    if(fuera.size) execList = execList.filter(i => !fuera.has(i.subId));
+  }
 }
 
 // ---- Listado de ejecución (pantalla "Iniciar") ----
@@ -3997,9 +4021,10 @@ function openExecItemBody(idx){
 // v125 — Carlos: lo marcado «Hecho» ya no se cambia (peso, repeticiones,
 // series, ejercicio). Para cambiarlo, se toca «Hecho» (vuelve a «Pendiente»).
 // «Técnica», «Progreso» y «Cómo hacerlo» se pueden seguir mirando.
-const EDITA_HECHO = '[data-expand],[data-hexpand],[data-toggle],[data-htoggle],[data-opt],[data-hopt],[data-hf],[data-hfabrica],[data-hcardio],.rt-in,.rc-alt';
+const EDITA_HECHO = '[data-quitar],[data-hquitar],[data-expand],[data-hexpand],[data-toggle],[data-htoggle],[data-opt],[data-hopt],[data-hf],[data-hfabrica],[data-hcardio],.rt-in,.rc-alt';
 function bloqueadoPorHecho(t){
   if(!t || !t.closest || !t.closest('.rc-sub.done')) return false;
+  if(t.closest('[data-quitar],[data-hquitar]')) return true;
   if(t.closest('.rt-check, .rc-acc')) return false;
   return !!t.closest(EDITA_HECHO);
 }
@@ -5399,6 +5424,7 @@ async function finishSession(){
     prList: Object.values(prsHitThisSession),
   };
 
+  limpiarQuitados('gym');
   checkedSubIds.clear();
   decidedSubIds.clear();
   board.querySelectorAll('.sub.on').forEach(el=> el.classList.remove('on'));
@@ -5475,13 +5501,14 @@ function renderHomeRoutineList(){
 function homeTodayItems(){
   ensureHomePosturaIncluded();
   ensureHomeExtraIncluded();
+  const fuera = quitadosCasa();
   const out = [homeCardioChosenItem()];
   HOME_CATEGORIES.forEach(cat=>{
     if(cat.name === 'Cardio (zona 2)') return;
     const set = homeToggleSet(cat.name);
     cat.items.forEach(i => { if(set.has(i.id)) out.push(i); });
   });
-  return out;
+  return out.filter(i => !fuera.has(i.id));
 }
 function homeAllDone(){
   const items = homeTodayItems();
@@ -5503,6 +5530,7 @@ async function finishHomeSession(){
   if(!currentUser) return;
   const doneList = HOME_LIST.filter(i => doneHomeSession.has(i.id));
   if(doneList.length === 0) return;
+  limpiarQuitados('casa');
   const resumen = doneList.map(i => ({
     muscleName: i.catName, subName: null, exName: i.name,
     peso: null, series: null, reps: null, nota: homeTargetTxt(i),
@@ -5690,6 +5718,60 @@ function confirmarFin(){
     caja.hidden = false;
   });
 }
+// v127 — Quitar un ejercicio del entreno de hoy: «Solo hoy» o «Para
+// siempre» (sale de la rutina, como «Quitar» en «Tu rutina»). Devuelve
+// 'hoy', 'siempre' o null.
+function elegirQuitar(exName, conSiempre){
+  const caja = document.getElementById('quitarConfirm');
+  document.getElementById('quitarEx').textContent = exName;
+  document.getElementById('quitarSiempre').hidden = !conSiempre;
+  return new Promise(ok => {
+    const ids = ['quitarHoy','quitarSiempre','quitarNo'];
+    const fin = v => { caja.hidden = true; caja.onclick = null; ids.forEach(i => document.getElementById(i).onclick = null); ok(v); };
+    document.getElementById('quitarHoy').onclick = () => fin('hoy');
+    document.getElementById('quitarSiempre').onclick = () => fin('siempre');
+    document.getElementById('quitarNo').onclick = () => fin(null);
+    caja.onclick = ev => { if(ev.target === caja) fin(null); };
+    caja.hidden = false;
+  });
+}
+// Lo quitado «solo hoy» se guarda en el móvil hasta que se termina ese
+// entreno (si se deja a medias, caduca a los 2 días). Gimnasio: va con el
+// día que se entrena (accent); casa: aparte.
+function quitadosKey(){ return 'gymbro.quitados.' + NEGOCIO + '.' + (currentUser ? currentUser.id : ''); }
+function leerQuitados(){
+  let q = null;
+  try{ q = JSON.parse(localStorage.getItem(quitadosKey()) || 'null'); }catch(e){}
+  if(!q || typeof q !== 'object') q = {};
+  const viejo = f => !f || (Date.now() - new Date(f + 'T00:00:00').getTime()) > 2 * 86400000;
+  if(!q.gym || viejo(q.gym.fecha)) q.gym = { accent: null, ids: [], fecha: null };
+  if(!q.casa || viejo(q.casa.fecha)) q.casa = { ids: [], fecha: null };
+  return q;
+}
+function guardarQuitados(q){ try{ localStorage.setItem(quitadosKey(), JSON.stringify(q)); }catch(e){} }
+function quitadosGym(accent){
+  const q = leerQuitados();
+  return new Set(q.gym.accent === accent ? q.gym.ids : []);
+}
+function quitarGymHoy(accent, subId){
+  const q = leerQuitados();
+  if(q.gym.accent !== accent) q.gym = { accent, ids: [], fecha: null };
+  if(!q.gym.ids.includes(subId)) q.gym.ids.push(subId);
+  q.gym.fecha = localDateStr(new Date());
+  guardarQuitados(q);
+}
+function quitadosCasa(){ return new Set(leerQuitados().casa.ids); }
+function quitarCasaHoy(id){
+  const q = leerQuitados();
+  if(!q.casa.ids.includes(id)) q.casa.ids.push(id);
+  q.casa.fecha = localDateStr(new Date());
+  guardarQuitados(q);
+}
+function limpiarQuitados(tipo){
+  const q = leerQuitados();
+  q[tipo] = tipo === 'gym' ? { accent: null, ids: [], fecha: null } : { ids: [], fecha: null };
+  guardarQuitados(q);
+}
 function showToast(msg, important){
   if(msg === 'Guardado ✓' && Date.now() < importantToastUntil) return;
   const ms = important ? 3500 : 2200;
@@ -5707,7 +5789,7 @@ const workData = {}; // subId::ejercicio -> { peso, series, reps }
 // v107 — Se entra con el login de Supabase (decisión de Carlos, 21 oct): la
 // librería guarda la sesión en el móvil y la renueva sola; cada llamada lleva
 // esa sesión y la base reconoce a la persona por su cuenta (auth.uid()).
-const APP_VERSION = 126;
+const APP_VERSION = 127;
 const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
 const API_URL = SUPABASE_URL + '/rest/v1/rpc/';
 const API_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
@@ -7352,6 +7434,7 @@ function exConFlecha(ex){
 }
 // v118 — ✓ pequeño delante del ejercicio; solo se ve cuando está «Hecho».
 const rcOk = `<span class="rc-ok" aria-hidden="true"><svg viewBox="0 0 13 10" fill="none"><path d="M1.5 5L4.8 8.3L11.5 1.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+const rcQuitarSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 const rcLapiz = `<svg class="rc-lapiz" viewBox="0 0 24 24" width="13" height="13" fill="none" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 function execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone, mode, included){
   const isExec = mode === 'exec';
@@ -7376,6 +7459,7 @@ function execCardHtml(sub, ex, guide, peso, reps, series, isTime, isOpen, isDone
           <div class="rc-acc">
             <button class="rc-ico" data-watch="${sub.id}">${rtPlaySvg}<span>Técnica</span></button>
             <button class="rc-ico" data-prog="${sub.id}">${rtChartSvg}<span>Progreso</span></button>
+            ${isExec ? `<button class="rc-ico rc-quitar" data-quitar="${sub.id}">${rcQuitarSvg}<span>Quitar</span></button>` : ''}
           </div>
         </div>
         <div class="rc-lado">
@@ -7453,6 +7537,26 @@ function wireRoutineTable(container, mode){
         saveRoutineNav();
       }
       keepScroll(rerender);
+    });
+  });
+
+  container.querySelectorAll('[data-quitar]').forEach(btn=>{
+    btn.addEventListener('click', async ()=>{
+      const id = btn.dataset.quitar;
+      const sub = SUB_INDEX[id];
+      const item = execList.find(i => i.subId === id);
+      if(!sub || !item) return;
+      const op = await elegirQuitar(item.exName, true);
+      if(!op) return;
+      if(op === 'siempre'){ setSubIncluded(sub, false); persistState(true); }
+      else quitarGymHoy(item.accent, id);
+      execList = execList.filter(i => i.subId !== id);
+      doneThisSession.delete(id);
+      execAbiertos.delete(id);
+      if(openExecAltSub === id) openExecAltSub = null;
+      persistDoneToday();
+      keepScroll(renderExecList);
+      showToast(op === 'siempre' ? `${item.exName}: fuera de tu rutina.` : `${item.exName}: quitado solo hoy.`);
     });
   });
 
@@ -7642,6 +7746,7 @@ function homeRowHtml(item, mode, opts){
           <div class="rc-acc">
             ${vid ? `<button class="rc-ico" data-hwatch="${item.id}">${rtPlaySvg}<span>Técnica</span></button>` : ''}
             <button class="rc-ico rc-como ${descOpen ? 'open' : ''}" data-hdesc="${item.id}"><span>Cómo hacerlo</span>${howSvg}</button>
+            ${isExec ? `<button class="rc-ico rc-quitar" data-hquitar="${item.id}" data-cardio="${isCardio ? 1 : ''}">${rcQuitarSvg}<span>Quitar</span></button>` : ''}
           </div>
         </div>
         <div class="rc-lado">
@@ -7670,13 +7775,16 @@ function homeCheckHtml(item, isDone){
 function homeGroupHtml(cat, mode){
   const isExec = mode === 'exec';
   let rows;
+  const fuera = isExec ? quitadosCasa() : new Set();
   if(cat.name === 'Cardio (zona 2)'){
-    rows = homeRowHtml(homeCardioChosenItem(), mode, { cardio:true });
+    const cardio = homeCardioChosenItem();
+    if(fuera.has(cardio.id)) return '';
+    rows = homeRowHtml(cardio, mode, { cardio:true });
   } else {
     let items = cat.items;
     if(isExec){
       const set = homeToggleSet(cat.name);
-      items = items.filter(i => set.has(i.id));
+      items = items.filter(i => set.has(i.id) && !fuera.has(i.id));
     }
     if(items.length === 0) return '';
     rows = items.map(it => homeRowHtml(it, mode, {})).join('');
@@ -7789,6 +7897,21 @@ function wireHomeTable(container, mode){
       if(set.has(item.id)) set.delete(item.id); else set.add(item.id);
       persistHomeSetup();
       keepScroll(rerender);
+    });
+  });
+  container.querySelectorAll('[data-hquitar]').forEach(btn=>{
+    btn.addEventListener('click', async ()=>{
+      const item = HOME_LIST.find(i => i.id === btn.dataset.hquitar);
+      if(!item) return;
+      const esCardio = !!btn.dataset.cardio;
+      const op = await elegirQuitar(item.name, !esCardio);
+      if(!op) return;
+      if(op === 'siempre'){ homeToggleSet(item.catName).delete(item.id); persistHomeSetup(); }
+      else quitarCasaHoy(item.id);
+      doneHomeSession.delete(item.id);
+      homeAbiertos.delete(item.id);
+      keepScroll(rerender);
+      showToast(op === 'siempre' ? `${item.name}: fuera de tu rutina.` : `${item.name}: quitado solo hoy.`);
     });
   });
   container.querySelectorAll('[data-hdone]').forEach(btn=>{
