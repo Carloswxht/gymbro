@@ -1215,6 +1215,20 @@
   .quitar-box .q-op[hidden]{display:none;}
   .quitar-box .q-no{display:block;width:100%;font-family:'Archivo',sans-serif;font-weight:700;font-size:16px;background:none;border:none;color:var(--text-dim);padding:12px;cursor:pointer;}
   .rc-ico.rc-quitar svg{color:var(--text-dim);}
+  /* v128 — Añadir un ejercicio al entreno: solo hoy o para siempre */
+  .anadir-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:14px 0 4px;font-family:'Archivo',sans-serif;font-weight:700;font-size:16px;padding:15px 12px;border-radius:14px;border:1.5px dashed var(--line);background:transparent;color:var(--text);cursor:pointer;}
+  .anadir-btn svg{color:var(--accent, var(--day1));}
+  .anadir-box{max-height:86vh;display:flex;flex-direction:column;padding:20px 16px 12px;}
+  .anadir-cab{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 4px 10px;}
+  .anadir-box .fin-txt{font-size:21px;margin:0;text-align:left;}
+  .anadir-x{width:40px;height:40px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:var(--text);font-size:16px;cursor:pointer;flex-shrink:0;}
+  .anadir-scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;margin:0 -4px;padding:0 4px;}
+  .anadir-sec{font-size:11.5px;font-weight:700;color:var(--text-dim);text-transform:uppercase;letter-spacing:.5px;margin:14px 4px 6px;}
+  .anadir-mus{font-family:'Archivo Black',sans-serif;font-size:14px;color:var(--text);margin:10px 4px 6px;}
+  .anadir-op{display:block;width:100%;text-align:left;font-family:'Archivo',sans-serif;background:transparent;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin:0 0 7px;cursor:pointer;}
+  .anadir-op b{display:block;font-size:15.5px;}
+  .anadir-op span{display:block;font-size:12.5px;color:var(--text-dim);margin-top:2px;}
+  .anadir-vacio{font-size:14px;color:var(--text-dim);margin:16px 4px;}
   .fin-confirm .fin-box{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:26px 22px 20px;box-sizing:border-box;}
   .fin-confirm .fin-txt{font-family:'Archivo',sans-serif;font-weight:700;font-size:24px;line-height:1.3;color:var(--text);text-align:center;margin:0 0 24px;}
   .fin-confirm .fin-btns{display:flex;gap:10px;}
@@ -1695,8 +1709,15 @@
       <p class="fin-txt" id="quitarTxt">¿Quitar este ejercicio?</p>
       <p class="q-ex" id="quitarEx"></p>
       <button type="button" class="q-op" id="quitarHoy"><b>Solo hoy</b><span id="quitarHoyTxt">Lo quitas de este entreno. El próximo día vuelve a salir.</span></button>
-      <button type="button" class="q-op" id="quitarSiempre"><b>Para siempre</b><span>Sale de tu rutina. Puedes volver a añadirlo en «Tu rutina».</span></button>
+      <button type="button" class="q-op" id="quitarSiempre"><b>Para siempre</b><span id="quitarSiempreTxt">Sale de tu rutina. Puedes volver a añadirlo en «Tu rutina».</span></button>
       <button type="button" class="q-no" id="quitarNo">Cancelar</button>
+    </div>
+  </div>
+
+  <div class="fin-confirm" id="anadirLista" hidden role="dialog" aria-modal="true" aria-labelledby="anadirTit">
+    <div class="fin-box anadir-box">
+      <div class="anadir-cab"><p class="fin-txt" id="anadirTit">Añadir ejercicio</p><button type="button" class="anadir-x" id="anadirCerrar" aria-label="Cerrar">✕</button></div>
+      <div class="anadir-scroll" id="anadirScroll"></div>
     </div>
   </div>
 
@@ -3916,10 +3937,20 @@ function buildExecList(){
     execList.push({ subId: sub.id, muscleName: sub.muscleName, subName: sub.name, exName, accent: dayObj ? dayObj.accent : 1 });
   });
   // v127 — fuera lo quitado «solo hoy» de este día.
+  const accentHoy = execList.length ? execList[0].accent : todayAccent;
   if(execList.length){
-    const fuera = quitadosGym(execList[0].accent);
+    const fuera = quitadosGym(accentHoy);
     if(fuera.size) execList = execList.filter(i => !fuera.has(i.subId));
   }
+  // v128 — lo añadido «solo hoy», al final (con el día de hoy).
+  anadidosGym(accentHoy).forEach(id=>{
+    const sub = SUB_INDEX[id];
+    if(!sub || execList.some(i => i.subId === id)) return;
+    if(!chosenExercise[sub.id]){ const opts = exercisesFor(sub.muscleName, sub.name); if(opts.length) chosenExercise[sub.id] = opts[0]; }
+    const exName = chosenExercise[sub.id];
+    if(!exName) return;
+    execList.push({ subId: sub.id, muscleName: sub.muscleName, subName: sub.name, exName, accent: accentHoy || 1 });
+  });
 }
 
 // ---- Listado de ejecución (pantalla "Iniciar") ----
@@ -3990,8 +4021,10 @@ function renderExecList(){
   execCard.innerHTML = `
     <div class="day" data-accent="${accent}">
       <div class="rt-body">${groups.map(g => routineGroupHtml(g, 'exec')).join('')}</div>
+      <button type="button" class="anadir-btn" id="execAnadir">${anadirSvg}Añadir ejercicio</button>
     </div>`;
   wireRoutineTable(execCard, 'exec');
+  document.getElementById('execAnadir').addEventListener('click', abrirAnadirGym);
 }
 
 // Marca (o desmarca) "Hecho" un ejercicio directo desde el checklist de la
@@ -5493,8 +5526,10 @@ function renderHomeRoutineList(){
   homeRoutineCard.innerHTML = `
     <div class="day" data-accent="1">
       <div class="rt-body">${homeTableHtml('exec')}</div>
+      <button type="button" class="anadir-btn" id="homeAnadir">${anadirSvg}Añadir ejercicio</button>
     </div>`;
   wireHomeTable(homeRoutineCard, 'exec');
+  document.getElementById('homeAnadir').addEventListener('click', abrirAnadirCasa);
 }
 
 // Lo que toca hoy en casa: el cardio elegido + todo lo incluido.
@@ -5502,11 +5537,12 @@ function homeTodayItems(){
   ensureHomePosturaIncluded();
   ensureHomeExtraIncluded();
   const fuera = quitadosCasa();
+  const extra = anadidosCasa();
   const out = [homeCardioChosenItem()];
   HOME_CATEGORIES.forEach(cat=>{
     if(cat.name === 'Cardio (zona 2)') return;
     const set = homeToggleSet(cat.name);
-    cat.items.forEach(i => { if(set.has(i.id)) out.push(i); });
+    cat.items.forEach(i => { if(set.has(i.id) || extra.has(i.id)) out.push(i); });
   });
   return out.filter(i => !fuera.has(i.id));
 }
@@ -5722,9 +5758,20 @@ function confirmarFin(){
 // siempre» (sale de la rutina, como «Quitar» en «Tu rutina»). Devuelve
 // 'hoy', 'siempre' o null.
 function elegirQuitar(exName, conSiempre){
+  return elegirHoySiempre({
+    titulo: '¿Quitar este ejercicio?', nombre: exName, conSiempre,
+    hoy: 'Lo quitas de este entreno. El próximo día vuelve a salir.',
+    siempre: 'Sale de tu rutina. Puedes volver a añadirlo en «Tu rutina».',
+  });
+}
+// v128 — la misma ventana sirve para añadir.
+function elegirHoySiempre(o){
   const caja = document.getElementById('quitarConfirm');
-  document.getElementById('quitarEx').textContent = exName;
-  document.getElementById('quitarSiempre').hidden = !conSiempre;
+  document.getElementById('quitarTxt').textContent = o.titulo;
+  document.getElementById('quitarEx').textContent = o.nombre;
+  document.getElementById('quitarHoyTxt').textContent = o.hoy;
+  document.getElementById('quitarSiempreTxt').textContent = o.siempre;
+  document.getElementById('quitarSiempre').hidden = !o.conSiempre;
   return new Promise(ok => {
     const ids = ['quitarHoy','quitarSiempre','quitarNo'];
     const fin = v => { caja.hidden = true; caja.onclick = null; ids.forEach(i => document.getElementById(i).onclick = null); ok(v); };
@@ -5746,6 +5793,8 @@ function leerQuitados(){
   const viejo = f => !f || (Date.now() - new Date(f + 'T00:00:00').getTime()) > 2 * 86400000;
   if(!q.gym || viejo(q.gym.fecha)) q.gym = { accent: null, ids: [], fecha: null };
   if(!q.casa || viejo(q.casa.fecha)) q.casa = { ids: [], fecha: null };
+  if(!Array.isArray(q.gym.add)) q.gym.add = [];
+  if(!Array.isArray(q.casa.add)) q.casa.add = [];
   return q;
 }
 function guardarQuitados(q){ try{ localStorage.setItem(quitadosKey(), JSON.stringify(q)); }catch(e){} }
@@ -5755,22 +5804,139 @@ function quitadosGym(accent){
 }
 function quitarGymHoy(accent, subId){
   const q = leerQuitados();
-  if(q.gym.accent !== accent) q.gym = { accent, ids: [], fecha: null };
+  if(q.gym.accent !== accent) q.gym = { accent, ids: [], add: [], fecha: null };
   if(!q.gym.ids.includes(subId)) q.gym.ids.push(subId);
+  q.gym.add = q.gym.add.filter(i => i !== subId);
   q.gym.fecha = localDateStr(new Date());
+  guardarQuitados(q);
+}
+// v128 — añadidos «solo hoy» (gimnasio: de cualquier día, entran en el de hoy).
+function anadidosGym(accent){
+  const q = leerQuitados();
+  return q.gym.accent === accent ? q.gym.add.slice() : [];
+}
+function anadirGymHoy(accent, subId){
+  const q = leerQuitados();
+  if(q.gym.accent !== accent) q.gym = { accent, ids: [], add: [], fecha: null };
+  q.gym.ids = q.gym.ids.filter(i => i !== subId);
+  if(!q.gym.add.includes(subId)) q.gym.add.push(subId);
+  q.gym.fecha = localDateStr(new Date());
+  guardarQuitados(q);
+}
+function anadidosCasa(){ return new Set(leerQuitados().casa.add); }
+function anadirCasaHoy(id){
+  const q = leerQuitados();
+  q.casa.ids = q.casa.ids.filter(i => i !== id);
+  if(!q.casa.add.includes(id)) q.casa.add.push(id);
+  q.casa.fecha = localDateStr(new Date());
+  guardarQuitados(q);
+}
+function devolverCasaHoy(id){
+  const q = leerQuitados();
+  q.casa.ids = q.casa.ids.filter(i => i !== id);
+  q.casa.fecha = q.casa.fecha || localDateStr(new Date());
   guardarQuitados(q);
 }
 function quitadosCasa(){ return new Set(leerQuitados().casa.ids); }
 function quitarCasaHoy(id){
   const q = leerQuitados();
+  q.casa.add = q.casa.add.filter(i => i !== id);
   if(!q.casa.ids.includes(id)) q.casa.ids.push(id);
   q.casa.fecha = localDateStr(new Date());
   guardarQuitados(q);
 }
 function limpiarQuitados(tipo){
   const q = leerQuitados();
-  q[tipo] = tipo === 'gym' ? { accent: null, ids: [], fecha: null } : { ids: [], fecha: null };
+  q[tipo] = tipo === 'gym' ? { accent: null, ids: [], add: [], fecha: null } : { ids: [], add: [], fecha: null };
   guardarQuitados(q);
+}
+const anadirSvg = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+function abrirListaAnadir(html, alElegir){
+  const caja = document.getElementById('anadirLista');
+  const sc = document.getElementById('anadirScroll');
+  sc.innerHTML = html;
+  sc.scrollTop = 0;
+  const cerrar = ()=>{ caja.hidden = true; caja.onclick = null; };
+  document.getElementById('anadirCerrar').onclick = cerrar;
+  caja.onclick = ev => { if(ev.target === caja) cerrar(); };
+  sc.querySelectorAll('[data-anadir]').forEach(b => b.onclick = ()=>{ cerrar(); alElegir(b.dataset.anadir); });
+  caja.hidden = false;
+}
+const escH = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// Gimnasio: primero lo del día de hoy que no está en el entreno; después,
+// los otros días. «Para siempre» lo añade a la rutina de su día (si es de
+// otro día, hoy también entra).
+function abrirAnadirGym(){
+  const accentHoy = execList.length ? execList[0].accent : todayAccent;
+  const hoyDay = DAYS.find(d => d.accent === accentHoy);
+  const dentro = new Set(execList.map(i => i.subId));
+  const ordenDias = hoyDay ? [hoyDay, ...DAYS.filter(d => d !== hoyDay)] : DAYS;
+  let html = '';
+  ordenDias.forEach(day=>{
+    let bloque = '';
+    day.muscles.forEach(m=>{
+      const filas = Object.values(SUB_INDEX).filter(sub => sub.dayName === day.name && sub.muscleName === m.name && !dentro.has(sub.id)).map(sub=>{
+        const ex = chosenExercise[sub.id] || (exercisesFor(sub.muscleName, sub.name)[0] || '');
+        return `<button type="button" class="anadir-op" data-anadir="${sub.id}"><b>${escH(ex)}</b><span>${escH(sub.name)}${sub.lay ? ' · ' + escH(sub.lay) : ''}</span></button>`;
+      }).join('');
+      if(filas) bloque += `<p class="anadir-mus">${escH(m.name)}</p>${filas}`;
+    });
+    if(bloque) html += `<p class="anadir-sec">${day === hoyDay ? 'De hoy · ' : ''}${escH(day.name)}</p>${bloque}`;
+  });
+  if(!html) html = `<p class="anadir-vacio">Ya tienes todos los ejercicios en el entreno de hoy.</p>`;
+  abrirListaAnadir(html, async id=>{
+    const sub = SUB_INDEX[id];
+    if(!sub) return;
+    const ex = chosenExercise[sub.id] || (exercisesFor(sub.muscleName, sub.name)[0] || sub.name);
+    const deHoy = hoyDay && sub.dayName === hoyDay.name;
+    const op = await elegirHoySiempre({
+      titulo: '¿Añadir este ejercicio?', nombre: ex, conSiempre: true,
+      hoy: 'Lo haces en este entreno. El próximo día no sale.',
+      siempre: deHoy ? 'Se queda en tu rutina. Puedes quitarlo cuando quieras.' : `Se queda en tu rutina de ${sub.dayName}, y hoy también lo haces.`,
+    });
+    if(!op) return;
+    if(op === 'siempre'){
+      setSubIncluded(sub, true);
+      persistState(true);
+      if(deHoy){ const q = leerQuitados(); q.gym.ids = q.gym.ids.filter(i => i !== id); guardarQuitados(q); }
+      else anadirGymHoy(accentHoy, id);
+    } else anadirGymHoy(accentHoy, id);
+    const hechos = new Set(doneThisSession);
+    todayAccent = accentHoy;
+    buildExecList();
+    doneThisSession = new Set([...hechos].filter(x => execList.some(i => i.subId === x)));
+    renderExecList();
+    const card = execCard.querySelector(`.rc-sub[data-sub="${id}"]`);
+    if(card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    showToast(op === 'siempre' ? `${ex}: añadido a tu rutina.` : `${ex}: añadido solo hoy.`);
+  });
+}
+// Casa: lo que no está en la rutina de hoy (sin el cardio, que es uno al día).
+function abrirAnadirCasa(){
+  const dentro = new Set(homeTodayItems().map(i => i.id));
+  let html = '';
+  HOME_CATEGORIES.forEach(cat=>{
+    if(cat.name === 'Cardio (zona 2)') return;
+    const filas = cat.items.filter(i => !dentro.has(i.id)).map(i => `<button type="button" class="anadir-op" data-anadir="${i.id}"><b>${escH(i.name)}</b><span>${escH(i.target || '')}</span></button>`).join('');
+    if(filas) html += `<p class="anadir-mus">${escH(cat.name)}</p>${filas}`;
+  });
+  if(!html) html = `<p class="anadir-vacio">Ya tienes todos los ejercicios en la rutina de hoy.</p>`;
+  abrirListaAnadir(html, async id=>{
+    const item = HOME_LIST.find(i => i.id === id);
+    if(!item) return;
+    const op = await elegirHoySiempre({
+      titulo: '¿Añadir este ejercicio?', nombre: item.name, conSiempre: true,
+      hoy: 'Lo haces en esta rutina. La próxima vez no sale.',
+      siempre: 'Se queda en tu rutina de casa. Puedes quitarlo cuando quieras.',
+    });
+    if(!op) return;
+    if(op === 'siempre'){ homeToggleSet(item.catName).add(item.id); persistHomeSetup(); devolverCasaHoy(item.id); }
+    else anadirCasaHoy(item.id);
+    renderHomeRoutineList();
+    const card = homeRoutineCard.querySelector(`.rc-sub[data-hid="${id}"]`);
+    if(card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    showToast(op === 'siempre' ? `${item.name}: añadido a tu rutina.` : `${item.name}: añadido solo hoy.`);
+  });
 }
 function showToast(msg, important){
   if(msg === 'Guardado ✓' && Date.now() < importantToastUntil) return;
@@ -5789,7 +5955,7 @@ const workData = {}; // subId::ejercicio -> { peso, series, reps }
 // v107 — Se entra con el login de Supabase (decisión de Carlos, 21 oct): la
 // librería guarda la sesión en el móvil y la renueva sola; cada llamada lleva
 // esa sesión y la base reconoce a la persona por su cuenta (auth.uid()).
-const APP_VERSION = 127;
+const APP_VERSION = 128;
 const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
 const API_URL = SUPABASE_URL + '/rest/v1/rpc/';
 const API_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
@@ -7549,7 +7715,7 @@ function wireRoutineTable(container, mode){
       const op = await elegirQuitar(item.exName, true);
       if(!op) return;
       if(op === 'siempre'){ setSubIncluded(sub, false); persistState(true); }
-      else quitarGymHoy(item.accent, id);
+      quitarGymHoy(item.accent, id);
       execList = execList.filter(i => i.subId !== id);
       doneThisSession.delete(id);
       execAbiertos.delete(id);
@@ -7784,7 +7950,8 @@ function homeGroupHtml(cat, mode){
     let items = cat.items;
     if(isExec){
       const set = homeToggleSet(cat.name);
-      items = items.filter(i => set.has(i.id) && !fuera.has(i.id));
+      const extra = anadidosCasa();
+      items = items.filter(i => (set.has(i.id) || extra.has(i.id)) && !fuera.has(i.id));
     }
     if(items.length === 0) return '';
     rows = items.map(it => homeRowHtml(it, mode, {})).join('');
@@ -7907,7 +8074,7 @@ function wireHomeTable(container, mode){
       const op = await elegirQuitar(item.name, !esCardio);
       if(!op) return;
       if(op === 'siempre'){ homeToggleSet(item.catName).delete(item.id); persistHomeSetup(); }
-      else quitarCasaHoy(item.id);
+      quitarCasaHoy(item.id);
       doneHomeSession.delete(item.id);
       homeAbiertos.delete(item.id);
       keepScroll(rerender);
