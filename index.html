@@ -1708,8 +1708,8 @@
     <div class="fin-box quitar-box">
       <p class="fin-txt" id="quitarTxt">¿Quitar este ejercicio?</p>
       <p class="q-ex" id="quitarEx"></p>
-      <button type="button" class="q-op" id="quitarHoy"><b>Solo hoy</b><span id="quitarHoyTxt">Lo quitas de este entreno. El próximo día vuelve a salir.</span></button>
-      <button type="button" class="q-op" id="quitarSiempre"><b>Para siempre</b><span id="quitarSiempreTxt">Sale de tu rutina. Puedes volver a añadirlo en «Tu rutina».</span></button>
+      <button type="button" class="q-op" id="quitarHoy"><b id="quitarHoyB">Solo hoy</b><span id="quitarHoyTxt">Lo quitas de este entreno. El próximo día vuelve a salir.</span></button>
+      <button type="button" class="q-op" id="quitarSiempre"><b id="quitarSiempreB">Para siempre</b><span id="quitarSiempreTxt">Sale de tu rutina. Puedes volver a añadirlo en «Tu rutina».</span></button>
       <button type="button" class="q-no" id="quitarNo">Cancelar</button>
     </div>
   </div>
@@ -3646,12 +3646,15 @@ async function persistDoneTodayOnce(){
   // en Supabase: si salías del entreno a Inicio y volvías a "Iniciar en el
   // gym" sin recargar la página, se recuperaban solo los "Hecho" marcados
   // antes de la última recarga y el resto aparecía sin marcar.
-  donePersisted = { accent, ids: [...doneThisSession] };
+  // v129 — también el día en que se empezó (para avisar si queda sin terminar).
+  const hoy = localDateStr(new Date());
+  const fecha = (donePersisted && donePersisted.accent === accent && donePersisted.ids && donePersisted.ids.length && donePersisted.fecha) || hoy;
+  donePersisted = { accent, ids: [...doneThisSession], fecha };
   try{
     await upsertProgreso([{
       user_id: currentUser.id,
       work_key: '__done_today__',
-      reps: JSON.stringify({ accent, ids: [...doneThisSession] }),
+      reps: JSON.stringify({ accent, ids: [...doneThisSession], fecha }),
     }], { onConflict: 'user_id,work_key' });
   }catch(e){ /* si falla, sigue disponible el respaldo local (EXEC_NAV_KEY) */ }
 }
@@ -5422,13 +5425,9 @@ async function finishSession(){
     tonelaje += peso * parseNumRange(w.series) * parseNumRange(repsStr);
   });
 
-  let sessionInserted = false;
-  try{
-    const { error } = await guardarEntreno({ fecha, resumen, dia: dia ? Number(dia) : null });
-    if(!error) sessionInserted = true;
-  }catch(e){
-    // si falla el guardado del historial, no bloquea el flujo
-  }
+  // v129 — si no hay señal, el entreno se queda en el móvil y se sube solo
+  // después (antes se perdía sin avisar y al día siguiente salía sin terminar).
+  const sessionInserted = await guardarEntrenoSeguro({ fecha, resumen, dia: dia ? Number(dia) : null, hechos: { accent: doneList[0].accent, ids: doneList.map(i => i.subId) } });
 
   // Recalcula "qué día toca ahora" usando la sesión que se acaba de
   // guardar — sin esto, todayAccent se quedaba con el valor calculado al
@@ -5572,11 +5571,7 @@ async function finishHomeSession(){
     peso: null, series: null, reps: null, nota: homeTargetTxt(i),
   }));
   const fecha = localDateStr(new Date());
-  try{
-    await guardarEntreno({ fecha, resumen, dia: null, tipo: 'casa' });
-  }catch(e){
-    // si falla el guardado del historial, no bloquea el flujo
-  }
+  await guardarEntrenoSeguro({ fecha, resumen, dia: null, tipo: 'casa' });
 }
 
 function goToExercises(){
@@ -5772,6 +5767,9 @@ function elegirHoySiempre(o){
   document.getElementById('quitarHoyTxt').textContent = o.hoy;
   document.getElementById('quitarSiempreTxt').textContent = o.siempre;
   document.getElementById('quitarSiempre').hidden = !o.conSiempre;
+  document.getElementById('quitarHoyB').textContent = o.hoyB || 'Solo hoy';
+  document.getElementById('quitarSiempreB').textContent = o.siempreB || 'Para siempre';
+  document.getElementById('quitarNo').textContent = o.no || 'Cancelar';
   return new Promise(ok => {
     const ids = ['quitarHoy','quitarSiempre','quitarNo'];
     const fin = v => { caja.hidden = true; caja.onclick = null; ids.forEach(i => document.getElementById(i).onclick = null); ok(v); };
@@ -5955,7 +5953,7 @@ const workData = {}; // subId::ejercicio -> { peso, series, reps }
 // v107 — Se entra con el login de Supabase (decisión de Carlos, 21 oct): la
 // librería guarda la sesión en el móvil y la renueva sola; cada llamada lleva
 // esa sesión y la base reconoce a la persona por su cuenta (auth.uid()).
-const APP_VERSION = 128;
+const APP_VERSION = 129;
 const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
 const API_URL = SUPABASE_URL + '/rest/v1/rpc/';
 const API_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
@@ -6084,6 +6082,108 @@ async function guardarEntreno({ fecha, resumen, dia = null, tipo = 'gym' }){
     entrenosCache = null;
     return { error: null };
   }catch(e){ return { error: e }; }
+}
+
+// v129 — Entrenos que no se pudieron subir (sin señal): se guardan en el
+// móvil y se suben solos al volver la conexión, al abrir la app o al
+// terminar otro entreno.
+function pendientesKey(){ return 'gymbro.pendientes.' + NEGOCIO + '.' + (currentUser ? currentUser.id : ''); }
+function leerPendientes(){
+  try{ const a = JSON.parse(localStorage.getItem(pendientesKey()) || '[]'); return Array.isArray(a) ? a : []; }catch(e){ return []; }
+}
+function guardarPendientes(a){
+  try{ if(a.length) localStorage.setItem(pendientesKey(), JSON.stringify(a)); else localStorage.removeItem(pendientesKey()); }catch(e){}
+}
+async function guardarEntrenoSeguro(e){
+  const { hechos, ...args } = e;
+  const { error } = await guardarEntreno(args);
+  if(!error) return true;
+  const a = leerPendientes(); a.push(e); guardarPendientes(a);
+  showToast('Sin conexión: el entreno queda guardado en el móvil y se subirá solo cuando vuelva la señal.', true);
+  return false;
+}
+// ¿Estos «Hecho» guardados son los de un entreno ya terminado (subido o en cola)?
+function hechosDeEntreno(h, d){
+  return !!(h && d && Array.isArray(d.ids) && d.ids.length && h.accent === d.accent && d.ids.every(id => h.ids.includes(id)));
+}
+let subiendoPendientes = false;
+async function subirPendientes(){
+  if(!currentUser || subiendoPendientes) return 0;
+  let a = leerPendientes();
+  if(!a.length) return 0;
+  subiendoPendientes = true;
+  let subidos = 0;
+  try{
+    const quedan = [];
+    for(const e of a){
+      const { hechos, ...args } = e;
+      const { error } = await guardarEntreno(args);
+      if(error){ quedan.push(e); continue; }
+      subidos++;
+      // Si al terminar tampoco se pudieron borrar los «Hecho», se borran ahora.
+      // (donePersisted vacío en memoria = ya se dio por terminado aquí, pero
+      // puede que el servidor aún los tenga.)
+      if(datosCargados && hechos && (!donePersisted || hechosDeEntreno(hechos, donePersisted))) await clearPersistedDoneToday();
+    }
+    // por si se añadió otro mientras tanto
+    const nuevos = leerPendientes().slice(a.length);
+    guardarPendientes(quedan.concat(nuevos));
+  } finally { subiendoPendientes = false; }
+  if(subidos){
+    showToast(subidos === 1 ? 'Entreno pendiente subido ✓' : subidos + ' entrenos pendientes subidos ✓');
+    if(!(currentView === 'execution' && execList.length && !sessionEnded)) todayAccent = await getNextDayAccent();
+    if(currentView === 'home') renderHome();
+  }
+  return subidos;
+}
+window.addEventListener('online', ()=>{ subirPendientes(); });
+
+// v129 — Entreno del gimnasio empezado otro día y sin terminar: se pregunta
+// qué hacer (guardarlo con la fecha de ese día o seguir con él hoy).
+function fechaLarga(f){
+  const d = new Date(f + 'T12:00:00');
+  return d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+async function revisarEntrenoSinTerminar(){
+  if(!currentUser || !datosCargados) return;
+  const d = donePersisted;
+  if(!d || !Array.isArray(d.ids) || !d.ids.length || !d.fecha) return;
+  const hoy = localDateStr(new Date());
+  if(d.fecha >= hoy) return;
+  // Ya terminado pero sin borrar (sin señal al terminar): se borra sin preguntar.
+  if(leerPendientes().some(e => hechosDeEntreno(e.hechos, d))){ await clearPersistedDoneToday(); return; }
+  const items = d.ids.map(id => SUB_INDEX[id]).filter(Boolean);
+  if(!items.length){ await clearPersistedDoneToday(); return; }
+  const dayObj = DAYS.find(x => x.accent === Number(d.accent));
+  const n = items.length;
+  const elegido = await elegirHoySiempre({
+    titulo: 'Tienes un entreno sin terminar',
+    nombre: (dayObj ? dayObj.name + ' · ' : '') + fechaLarga(d.fecha) + ' · ' + n + (n === 1 ? ' ejercicio hecho' : ' ejercicios hechos'),
+    conSiempre: true,
+    hoyB: 'Guardarlo con fecha del ' + fechaLarga(d.fecha).split(',')[0] + ' ' + Number(d.fecha.slice(8)),
+    hoy: 'Se guarda como terminado ese día, con lo que marcaste «Hecho».',
+    siempreB: 'Seguir con él hoy',
+    siempre: 'Lo terminas hoy y se guarda con la fecha de hoy.',
+    no: 'Ahora no',
+  });
+  if(elegido === 'hoy'){
+    const resumen = items.map(sub => {
+      if(!chosenExercise[sub.id]){ const opts = exercisesFor(sub.muscleName, sub.name); if(opts.length) chosenExercise[sub.id] = opts[0]; }
+      const exName = chosenExercise[sub.id] || '';
+      const w = workData[sub.id + '::' + exName] || {};
+      return { muscleName: sub.muscleName, subName: sub.name, exName, peso: w.peso != null ? Number(w.peso) : null, series: w.series || null, reps: w.reps || null };
+    });
+    await guardarEntrenoSeguro({ fecha: d.fecha, resumen, dia: Number(d.accent) || null, hechos: { accent: d.accent, ids: d.ids.slice() } });
+    limpiarQuitados('gym');
+    clearExecNav();
+    await clearPersistedDoneToday();
+    todayAccent = await getNextDayAccent();
+    showToast('Entreno del ' + fechaLarga(d.fecha) + ' guardado ✓');
+  } else if(elegido === 'siempre'){
+    donePersisted = { accent: d.accent, ids: d.ids.slice(), fecha: hoy };
+    try{ await upsertProgreso([{ user_id: currentUser.id, work_key: '__done_today__', reps: JSON.stringify(donePersisted) }]); }catch(e){}
+    todayAccent = Number(d.accent) || todayAccent;
+  }
 }
 
 function buildRows(){
@@ -6389,6 +6489,7 @@ async function recargarDatos(){
   await loadState();
   if(!datosCargados) return;
   showToast('Progreso cargado ✓');
+  await subirPendientes();
   // v123 — en pleno entreno no se cambia de día: se rehace la lista del
   // mismo día con los ejercicios y pesos del socio, sin perder lo «Hecho».
   if(currentView === 'execution' && execList.length){
@@ -7431,7 +7532,9 @@ async function onLoggedIn(user){
   const profileEmail = document.getElementById('profileEmail');
   if(profileEmail) profileEmail.textContent = user.email || '';
   await loadState();
+  await subirPendientes();
   todayAccent = await getNextDayAccent();
+  await revisarEntrenoSinTerminar();
   if(tryRestoreExecution()) return;
   if(tryRestoreHomeRoutine()) return;
   await routeInitialScreen();
