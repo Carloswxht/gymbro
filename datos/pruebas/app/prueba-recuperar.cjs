@@ -40,7 +40,7 @@ const OUT = process.argv[2], B = 'http://127.0.0.1:8091';
     e1 = await enlace();
     if (!e1.enlace.startsWith(B + '/?g=war300&token_hash=') || !e1.enlace.endsWith('&type=recovery')) throw new Error(e1.enlace);
     const m = e1.marca;
-    if (m.nombre !== 'War300' || m.fondo !== '#0E1013' || m.acento !== '#FF8A3D' || m.logo !== 'https://gymbro.autonomialab.es/icons/icon-512.png') throw new Error(JSON.stringify(m));
+    if (m.nombre !== 'War300' || m.fondo !== '#0D0F12' || m.acento !== '#FF8A3D' || m.logo !== 'https://gymbro.autonomialab.es/icons/icon-512.png') throw new Error(JSON.stringify(m));
   });
   await paso('2 el enlace abre «Contraseña nueva» y limpia la dirección', async () => {
     await otroMovil(); await page.goto(e1.enlace); await page.waitForTimeout(1500);

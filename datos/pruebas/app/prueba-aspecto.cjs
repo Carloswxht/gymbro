@@ -46,7 +46,7 @@ async function contexto(browser){
     await page.goto(B + '/?g=war300'); await page.waitForTimeout(1500); await cap('a1-war300-entrar');
     if ((await kicker()) !== 'War300') throw new Error('kicker ' + await kicker());
     if ((await page.title()) !== 'War300') throw new Error('título ' + await page.title());
-    if ((await ink()) !== '#0E1013') throw new Error('tema ' + await ink());
+    if ((await ink()) !== '#0D0F12') throw new Error('tema ' + await ink());
     if (!(await page.getAttribute('link[rel=manifest]', 'href')).startsWith('blob:')) throw new Error('manifest fijo');
     if (await page.getAttribute('link[rel=apple-touch-icon]', 'href') !== '/icons/icon-512.png') throw new Error('icono ' + await page.getAttribute('link[rel=apple-touch-icon]', 'href'));
     if (await page.getAttribute('#authLogo', 'src') !== '/icons/icon-512.png') throw new Error('logo ' + await page.getAttribute('#authLogo', 'src'));
@@ -54,7 +54,7 @@ async function contexto(browser){
   await paso('2 Carlos entra en War300: cabecera War300 y mismo tema', async () => {
     await entrar('carloswxht+war300@gmail.com', 'clave-prueba-1'); await cap('a2-war300-dentro');
     if ((await page.textContent('#masthead .marca-nombre')) !== 'War300') throw new Error('cabecera');
-    if ((await ink()) !== '#0E1013') throw new Error('tema ' + await ink());
+    if ((await ink()) !== '#0D0F12') throw new Error('tema ' + await ink());
     await salir();
   });
   await paso('3 gimnasio sin aspecto: su nombre, sin logo, tema Original e icono de Gymbro', async () => {
@@ -62,7 +62,7 @@ async function contexto(browser){
     if ((await kicker()) !== 'Gym Sin Aspecto') throw new Error('kicker ' + await kicker());
     if (!(await page.isHidden('#authLogo'))) throw new Error('enseña logo');
     if (await page.getAttribute('link[rel=apple-touch-icon]', 'href') !== '/icons/gymbro-512.png') throw new Error('icono');
-    if ((await ink()) !== '#0E1013') throw new Error('tema');
+    if ((await ink()) !== '#0D0F12') throw new Error('tema');
   });
   await paso('4 plataforma: aspecto de Gym Luna (nombre, frase, colores propios, logo) con vista previa', async () => {
     await page.goto(B + '/plataforma/'); await page.waitForTimeout(600);
@@ -81,8 +81,8 @@ async function contexto(browser){
     if ((await page.inputValue('#xNombre')) !== 'Luna Fitness') throw new Error('nombre no guardado');
     if (!(await page.getAttribute('[data-tema="propio"]', 'class')).includes('activo')) throw new Error('tema no guardado');
   });
-  await paso('5 plataforma: elegir un tema de la app (Neón) y volver a propios', async () => {
-    await page.click('[data-tema="theme-neon"]'); await page.waitForTimeout(200);
+  await paso('5 plataforma: elegir un tema de la app (Azul noche) y volver a propios', async () => {
+    await page.click('[data-tema="theme-azul"]'); await page.waitForTimeout(200);
     if (!(await page.isHidden('#xColores'))) throw new Error('enseña colores');
     await page.click('[data-tema="propio"]'); await page.click('#xGuardar'); await page.waitForTimeout(800);
   });
@@ -112,10 +112,10 @@ async function contexto(browser){
     if (primero !== 'Luna Fitness') throw new Error('primer tema ' + primero);
     if (!(await page.getAttribute('#themeGrid .theme-swatch:first-child', 'class')).includes('active')) throw new Error('no marcado');
   });
-  await paso('8 la socia elige «Fuego»: se respeta al recargar; volver al del gimnasio también', async () => {
-    await page.click('#themeGrid [data-theme="theme-fire"]'); await page.waitForTimeout(800);
+  await paso('8 la socia elige «Azul noche»: se respeta al recargar; volver al del gimnasio también', async () => {
+    await page.click('#themeGrid [data-theme="theme-azul"]'); await page.waitForTimeout(800);
     await page.reload(); await page.waitForTimeout(2500);
-    if ((await ink()) !== '#1A0500') throw new Error('no respetó su tema: ' + await ink());
+    if ((await ink()) !== '#0B1524') throw new Error('no respetó su tema: ' + await ink());
     await page.evaluate(() => { renderThemeGrid(); document.getElementById('settingsOverlay').classList.add('open'); }); await page.waitForTimeout(300);
     await page.click('#themeGrid [data-gimnasio]'); await page.waitForTimeout(800);
     await page.reload(); await page.waitForTimeout(2500);
@@ -136,7 +136,7 @@ async function contexto(browser){
   });
   await paso('11 War300 sigue igual después de cambiar otro gimnasio', async () => {
     await page.goto(B + '/?g=war300'); await page.waitForTimeout(1500);
-    if ((await kicker()) !== 'War300' || (await ink()) !== '#0E1013') throw new Error('War300 cambió');
+    if ((await kicker()) !== 'War300' || (await ink()) !== '#0D0F12') throw new Error('War300 cambió');
   });
   console.log(errores.length ? 'ERRORES DE PÁGINA: ' + errores.join(' | ') : 'sin errores de página');
   await browser.close();
