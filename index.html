@@ -4675,12 +4675,18 @@ let calPrimero = null;    // fecha del primer entreno
 let calModo = 'todo';
 let calFiltro = null;     // nombre del músculo o del ejercicio elegido
 
+// v132 — nombres viejos de un músculo (los primeros entrenos de septiembre
+// guardaban «Gemelo»; desde octubre es «Pantorrilla»): cuentan como el de hoy.
+const MUSCULO_ANTES = { 'Gemelo': 'Pantorrilla', 'Gemelos': 'Pantorrilla' };
+const MUSCULO_ETIQUETA = { 'Pantorrilla': 'Pantorrilla (gemelos)' };
+const calMusc = n => MUSCULO_ANTES[n] || n;
+const calCampo = (i, campo) => campo === 'muscleName' ? calMusc(i.muscleName) : i[campo];
 // Lo de un entreno que cuenta para el filtro (solo gimnasio).
 function calItems(s){
   if(calModo === 'todo' || !calFiltro) return s.resumen || [];
   if(s.tipo === 'casa') return [];
   const campo = calModo === 'musculo' ? 'muscleName' : 'exName';
-  return (s.resumen || []).filter(i => i[campo] === calFiltro);
+  return (s.resumen || []).filter(i => calCampo(i, campo) === calFiltro);
 }
 // Veces (días) que sale cada músculo o ejercicio, en el mes o en todo.
 function calConteo(campo, mes){
@@ -4688,7 +4694,7 @@ function calConteo(campo, mes){
   Object.keys(calEntrenos || {}).forEach(f=>{
     if(mes && !f.startsWith(mes)) return;
     const vistos = new Set();
-    calEntrenos[f].forEach(s=>{ if(s.tipo !== 'casa') (s.resumen || []).forEach(i=>{ if(i[campo]) vistos.add(i[campo]); }); });
+    calEntrenos[f].forEach(s=>{ if(s.tipo !== 'casa') (s.resumen || []).forEach(i=>{ const k = calCampo(i, campo); if(k) vistos.add(k); }); });
     vistos.forEach(k => n[k] = (n[k] || 0) + 1);
   });
   return n;
@@ -4707,14 +4713,14 @@ function pintarFiltroCal(){
     const nombres = Object.keys(total).sort((a,b)=> (mes[b]||0)-(mes[a]||0) || total[b]-total[a] || a.localeCompare(b));
     if(!nombres.length){ box.innerHTML = `<p class="cal-hint">Aún no hay entrenos del gimnasio.</p>`; return; }
     box.innerHTML = `<p class="cal-hint">${calFiltro ? 'Toca otro músculo para cambiar, o el mismo para ver todos.' : 'Veces que trabajaste cada músculo este mes. Toca uno para ver sus días.'}</p>
-      <div class="cal-chips">${nombres.map(nm => `<button type="button" class="cal-chip${nm === calFiltro ? ' on' : ''}${mes[nm] ? '' : ' cero'}" data-musculo="${escH(nm)}">${escH(nm)}<b>${mes[nm] || 0}</b></button>`).join('')}</div>`;
+      <div class="cal-chips">${nombres.map(nm => `<button type="button" class="cal-chip${nm === calFiltro ? ' on' : ''}${mes[nm] ? '' : ' cero'}" data-musculo="${escH(nm)}">${escH(MUSCULO_ETIQUETA[nm] || nm)}<b>${mes[nm] || 0}</b></button>`).join('')}</div>`;
     return;
   }
   // Por ejercicio: lista desplegable agrupada por músculo.
   const grupos = {};
   Object.values(calEntrenos || {}).forEach(l => l.forEach(s=>{
     if(s.tipo === 'casa') return;
-    (s.resumen || []).forEach(i=>{ if(i.exName){ const m = i.muscleName || 'Otros'; (grupos[m] = grupos[m] || new Set()).add(i.exName); } });
+    (s.resumen || []).forEach(i=>{ if(i.exName){ const m = calMusc(i.muscleName) || 'Otros'; (grupos[m] = grupos[m] || new Set()).add(i.exName); } });
   }));
   const ms = Object.keys(grupos).sort((a,b)=> a.localeCompare(b));
   if(!ms.length){ box.innerHTML = `<p class="cal-hint">Aún no hay entrenos del gimnasio.</p>`; return; }
@@ -4839,7 +4845,7 @@ function pintarCalendario(){
   Object.keys(ents).filter(f => f.startsWith(calMes)).forEach(f => ents[f].forEach(s => usados.add(s.tipo === 'casa' ? 'casa' : String(s.dia || 1))));
   let ley = DAYS.filter(dd => usados.has(String(dd.accent))).map(dd => `<span><i style="background:var(--day${dd.accent})"></i>${dd.name}</span>`).join('');
   if(usados.has('casa')) ley += `<span><i style="background:var(--text-dim)"></i>En casa</span>`;
-  if(filtrando) ley = `<span><i style="background:var(--day1)"></i>${escH(calFiltro)}</span>` + `<span><i style="background:var(--panel);border:1.5px solid var(--line);box-sizing:border-box;"></i>Entrenaste otra cosa</span>`;
+  if(filtrando) ley = `<span><i style="background:var(--day1)"></i>${escH(MUSCULO_ETIQUETA[calFiltro] || calFiltro)}</span>` + `<span><i style="background:var(--panel);border:1.5px solid var(--line);box-sizing:border-box;"></i>Entrenaste otra cosa</span>`;
   else
   ley += `<span><i style="background:var(--panel);border:1.5px solid var(--line);box-sizing:border-box;border-bottom:2px solid #E5484D;"></i>Sin entrenar</span>`;
   document.getElementById('calLeyenda').innerHTML = ley;
@@ -4851,7 +4857,7 @@ function pintarCalendario(){
   }
   const fecha = new Date(calSel + 'T00:00:00').toLocaleDateString('es-ES', { weekday:'long', day:'numeric', month:'long' });
   det.innerHTML = lista.map(s=>{
-    const musculos = [...new Set((s.resumen || []).map(i => i.muscleName).filter(Boolean))].join(', ');
+    const musculos = [...new Set((s.resumen || []).map(i => calMusc(i.muscleName)).filter(Boolean))].join(', ');
     const ejercicios = calItems(s).map(e=>{
       const bits = [];
       if(e.series) bits.push(`${e.series} series`);
@@ -5914,7 +5920,7 @@ const workData = {}; // subId::ejercicio -> { peso, series, reps }
 // v107 — Se entra con el login de Supabase (decisión de Carlos, 21 oct): la
 // librería guarda la sesión en el móvil y la renueva sola; cada llamada lleva
 // esa sesión y la base reconoce a la persona por su cuenta (auth.uid()).
-const APP_VERSION = 131;
+const APP_VERSION = 132;
 const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
 const API_URL = SUPABASE_URL + '/rest/v1/rpc/';
 const API_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
