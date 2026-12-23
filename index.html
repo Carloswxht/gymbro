@@ -385,6 +385,23 @@
   .cal-leyenda{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:12.5px;color:var(--text-dim);margin:4px 0 14px;}
   .cal-leyenda i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px;}
   .cal-detalle{display:flex;flex-direction:column;gap:10px;}
+  /* v131 — calendario por músculo o por ejercicio */
+  .cal-modos{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 12px;}
+  .cal-modos button{font-family:'Archivo',sans-serif;font-weight:700;font-size:14px;padding:10px 6px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:var(--text);cursor:pointer;}
+  .cal-modos button.on{border-color:var(--day1);background:color-mix(in srgb, var(--day1) 16%, transparent);color:var(--day1);}
+  .cal-filtro{margin:0 0 14px;}
+  .cal-filtro:empty{display:none;}
+  .cal-chips{display:flex;flex-wrap:wrap;gap:8px;}
+  .cal-chip{font-family:'Archivo',sans-serif;font-weight:700;font-size:14px;padding:8px 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);color:var(--text);cursor:pointer;display:inline-flex;align-items:center;gap:8px;}
+  .cal-chip b{font-family:'Archivo Black',sans-serif;font-size:13px;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--panel-2);color:var(--text-dim);display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;}
+  .cal-chip.cero{opacity:.55;}
+  .cal-chip.on{border-color:var(--day1);background:var(--day1);color:var(--ink);}
+  .cal-chip.on b{background:color-mix(in srgb, var(--ink) 22%, transparent);color:var(--ink);}
+  .cal-select{width:100%;font-family:'Archivo',sans-serif;font-weight:700;font-size:16px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--text);}
+  .cal-hint{font-size:13px;color:var(--text-dim);margin:0 0 10px;}
+  .cal-d.otro{background:var(--panel);color:var(--text-dim);border-color:var(--line);}
+  .cal-ultima{grid-column:1/-1;font-size:13.5px;color:var(--text-dim);margin:0;}
+  .cal-ultima b{color:var(--text);}
   .cal-detalle .history-card{width:auto;}
 
   /* v121 — Guardar historial en PDF */
@@ -1950,6 +1967,12 @@
       <h3 id="calMes"></h3>
       <button type="button" class="cal-nav" id="calNext" aria-label="Mes siguiente"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M9 6L15 12L9 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
+    <div class="cal-modos" id="calModos">
+      <button type="button" data-modo="todo" class="on">Todo</button>
+      <button type="button" data-modo="musculo">Por músculo</button>
+      <button type="button" data-modo="ejercicio">Por ejercicio</button>
+    </div>
+    <div class="cal-filtro" id="calFiltro"></div>
     <div class="cal-grid" id="calGrid"></div>
     <div class="cal-resumen" id="calResumen"></div>
     <div class="cal-leyenda" id="calLeyenda"></div>
@@ -4647,6 +4670,59 @@ let calMes = null;        // 'AAAA-MM'
 let calSel = null;        // 'AAAA-MM-DD' elegido
 let calEntrenos = null;   // { 'AAAA-MM-DD': [entrenos] }
 let calPrimero = null;    // fecha del primer entreno
+// v131 — ver el calendario de un músculo o de un ejercicio: qué días se
+// trabajó y cuántas veces. calModo: 'todo' | 'musculo' | 'ejercicio'.
+let calModo = 'todo';
+let calFiltro = null;     // nombre del músculo o del ejercicio elegido
+
+// Lo de un entreno que cuenta para el filtro (solo gimnasio).
+function calItems(s){
+  if(calModo === 'todo' || !calFiltro) return s.resumen || [];
+  if(s.tipo === 'casa') return [];
+  const campo = calModo === 'musculo' ? 'muscleName' : 'exName';
+  return (s.resumen || []).filter(i => i[campo] === calFiltro);
+}
+// Veces (días) que sale cada músculo o ejercicio, en el mes o en todo.
+function calConteo(campo, mes){
+  const n = {};
+  Object.keys(calEntrenos || {}).forEach(f=>{
+    if(mes && !f.startsWith(mes)) return;
+    const vistos = new Set();
+    calEntrenos[f].forEach(s=>{ if(s.tipo !== 'casa') (s.resumen || []).forEach(i=>{ if(i[campo]) vistos.add(i[campo]); }); });
+    vistos.forEach(k => n[k] = (n[k] || 0) + 1);
+  });
+  return n;
+}
+function calPonerModo(modo){
+  calModo = modo; calFiltro = null; calSel = null;
+  document.querySelectorAll('#calModos button').forEach(b => b.classList.toggle('on', b.dataset.modo === modo));
+  pintarCalendario();
+}
+function pintarFiltroCal(){
+  const box = document.getElementById('calFiltro');
+  if(calModo === 'todo'){ box.innerHTML = ''; return; }
+  if(calModo === 'musculo'){
+    const total = calConteo('muscleName');
+    const mes = calConteo('muscleName', calMes);
+    const nombres = Object.keys(total).sort((a,b)=> (mes[b]||0)-(mes[a]||0) || total[b]-total[a] || a.localeCompare(b));
+    if(!nombres.length){ box.innerHTML = `<p class="cal-hint">Aún no hay entrenos del gimnasio.</p>`; return; }
+    box.innerHTML = `<p class="cal-hint">${calFiltro ? 'Toca otro músculo para cambiar, o el mismo para ver todos.' : 'Veces que trabajaste cada músculo este mes. Toca uno para ver sus días.'}</p>
+      <div class="cal-chips">${nombres.map(nm => `<button type="button" class="cal-chip${nm === calFiltro ? ' on' : ''}${mes[nm] ? '' : ' cero'}" data-musculo="${escH(nm)}">${escH(nm)}<b>${mes[nm] || 0}</b></button>`).join('')}</div>`;
+    return;
+  }
+  // Por ejercicio: lista desplegable agrupada por músculo.
+  const grupos = {};
+  Object.values(calEntrenos || {}).forEach(l => l.forEach(s=>{
+    if(s.tipo === 'casa') return;
+    (s.resumen || []).forEach(i=>{ if(i.exName){ const m = i.muscleName || 'Otros'; (grupos[m] = grupos[m] || new Set()).add(i.exName); } });
+  }));
+  const ms = Object.keys(grupos).sort((a,b)=> a.localeCompare(b));
+  if(!ms.length){ box.innerHTML = `<p class="cal-hint">Aún no hay entrenos del gimnasio.</p>`; return; }
+  box.innerHTML = `<select class="cal-select" id="calEjercicio" aria-label="Ejercicio">
+      <option value="">Elige un ejercicio…</option>
+      ${ms.map(m => `<optgroup label="${escH(m)}">${[...grupos[m]].sort((a,b)=>a.localeCompare(b)).map(e => `<option value="${escH(e)}"${e === calFiltro ? ' selected' : ''}>${escH(e)}</option>`).join('')}</optgroup>`).join('')}
+    </select>`;
+}
 
 function goToStatsCal(mes){
   hideAllViews();
@@ -4711,20 +4787,27 @@ function pintarCalendario(){
   let html = ['L','M','X','J','V','S','D'].map(w => `<div class="cal-wd">${w}</div>`).join('');
   for(let i = 0; i < hueco; i++) html += `<div class="cal-d vacio"></div>`;
   let hechos = 0, faltan = 0;
+  pintarFiltroCal();
+  const filtrando = calModo !== 'todo' && !!calFiltro;
   for(let d = 1; d <= diasMes; d++){
     const f = `${calMes}-${String(d).padStart(2,'0')}`;
-    const lista = ents[f];
+    const todos = ents[f];
+    const lista = filtrando && todos ? todos.filter(x => calItems(x).length) : todos;
     const cls = ['cal-d'];
     let attrs = '', extra = '';
     if(f === hoyStr) cls.push('hoy');
     if(lista && lista.length){
       cls.push('hecho'); hechos++;
       if(f === calSel) cls.push('sel');
-      const colores = [...new Set(lista.map(calColor))];
+      const colores = filtrando ? ['var(--day1)'] : [...new Set(lista.map(calColor))];
       const fondo = colores.length > 1 ? `linear-gradient(135deg, ${colores[0]} 50%, ${colores[1]} 50%)` : colores[0];
-      attrs = ` data-f="${f}" style="--cal-c:${fondo};" role="button" aria-label="${d}: entrenaste"`;
+      attrs = ` data-f="${f}" style="--cal-c:${fondo};" role="button" aria-label="${d}: ${filtrando ? 'lo trabajaste' : 'entrenaste'}"`;
       extra = `<span class="cal-ok">✓</span>`;
     }else if(f > hoyStr){
+      cls.push('futuro');
+    }else if(filtrando){
+      // Con un músculo o ejercicio elegido, el resto de días no es «faltar».
+      if(todos && todos.length) cls.push('otro');
       cls.push('futuro');
     }else if(f >= desdeCuenta && f < hoyStr){
       cls.push('falta'); faltan++;
@@ -4734,6 +4817,21 @@ function pintarCalendario(){
   }
   grid.innerHTML = html;
   const esteMes = calMes === mesHoy;
+  if(filtrando){
+    const campo = calModo === 'musculo' ? 'muscleName' : 'exName';
+    const total = calConteo(campo)[calFiltro] || 0;
+    const fechas = Object.keys(ents).filter(f => ents[f].some(x => calItems(x).length)).sort();
+    const ult = fechas[fechas.length - 1];
+    let ultTxt = '';
+    if(ult){
+      const dias = Math.round((new Date(hoyStr + 'T00:00:00') - new Date(ult + 'T00:00:00')) / 86400000);
+      const cuando = dias === 0 ? 'hoy' : dias === 1 ? 'ayer' : `hace ${dias} días`;
+      ultTxt = `<p class="cal-ultima">Última vez: <b>${new Date(ult + 'T00:00:00').toLocaleDateString('es-ES', { weekday:'long', day:'numeric', month:'long' })}</b> (${cuando})</p>`;
+    }
+    document.getElementById('calResumen').innerHTML =
+      `<div class="cal-cifra si"><b>${hechos}</b><span>${hechos === 1 ? 'vez este mes' : 'veces este mes'}</span></div>` +
+      `<div class="cal-cifra"><b>${total}</b><span>${total === 1 ? 'vez en total' : 'veces en total'}</span></div>` + ultTxt;
+  }else
   document.getElementById('calResumen').innerHTML =
     `<div class="cal-cifra si"><b>${hechos}</b><span>${hechos === 1 ? 'día entrenado' : 'días entrenados'}</span></div>` +
     `<div class="cal-cifra no"><b>${faltan}</b><span>${faltan === 1 ? 'día sin entrenar' : 'días sin entrenar'}${esteMes ? ' (hasta ayer)' : ''}</span></div>`;
@@ -4741,18 +4839,20 @@ function pintarCalendario(){
   Object.keys(ents).filter(f => f.startsWith(calMes)).forEach(f => ents[f].forEach(s => usados.add(s.tipo === 'casa' ? 'casa' : String(s.dia || 1))));
   let ley = DAYS.filter(dd => usados.has(String(dd.accent))).map(dd => `<span><i style="background:var(--day${dd.accent})"></i>${dd.name}</span>`).join('');
   if(usados.has('casa')) ley += `<span><i style="background:var(--text-dim)"></i>En casa</span>`;
+  if(filtrando) ley = `<span><i style="background:var(--day1)"></i>${escH(calFiltro)}</span>` + `<span><i style="background:var(--panel);border:1.5px solid var(--line);box-sizing:border-box;"></i>Entrenaste otra cosa</span>`;
+  else
   ley += `<span><i style="background:var(--panel);border:1.5px solid var(--line);box-sizing:border-box;border-bottom:2px solid #E5484D;"></i>Sin entrenar</span>`;
   document.getElementById('calLeyenda').innerHTML = ley;
   const det = document.getElementById('calDetalle');
-  const lista = calSel ? ents[calSel] : null;
-  if(!lista){
+  const lista = calSel ? (ents[calSel] || []).filter(x => calItems(x).length) : null;
+  if(!lista || !lista.length){
     det.innerHTML = hechos ? `<p class="board-hint" style="margin:0;">Toca un día en color para ver lo que hiciste.</p>` : '';
     return;
   }
   const fecha = new Date(calSel + 'T00:00:00').toLocaleDateString('es-ES', { weekday:'long', day:'numeric', month:'long' });
   det.innerHTML = lista.map(s=>{
     const musculos = [...new Set((s.resumen || []).map(i => i.muscleName).filter(Boolean))].join(', ');
-    const ejercicios = (s.resumen || []).map(e=>{
+    const ejercicios = calItems(s).map(e=>{
       const bits = [];
       if(e.series) bits.push(`${e.series} series`);
       if(e.reps) bits.push(`${e.reps} reps`);
@@ -5814,7 +5914,7 @@ const workData = {}; // subId::ejercicio -> { peso, series, reps }
 // v107 — Se entra con el login de Supabase (decisión de Carlos, 21 oct): la
 // librería guarda la sesión en el móvil y la renueva sola; cada llamada lleva
 // esa sesión y la base reconoce a la persona por su cuenta (auth.uid()).
-const APP_VERSION = 130;
+const APP_VERSION = 131;
 const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
 const API_URL = SUPABASE_URL + '/rest/v1/rpc/';
 const API_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
@@ -6428,6 +6528,19 @@ document.getElementById('statsCalBtn').addEventListener('click', ()=> goToStatsC
 document.getElementById('statsCalBackBtn').addEventListener('click', ()=> history.back());
 document.getElementById('calPrev').addEventListener('click', ()=> calMover(-1));
 document.getElementById('calNext').addEventListener('click', ()=> calMover(1));
+document.querySelectorAll('#calModos button').forEach(b => b.addEventListener('click', ()=> calPonerModo(b.dataset.modo)));
+document.getElementById('calFiltro').addEventListener('click', e=>{
+  const c = e.target.closest('.cal-chip'); if(!c) return;
+  calFiltro = calFiltro === c.dataset.musculo ? null : c.dataset.musculo;
+  calSel = null;
+  pintarCalendario();
+});
+document.getElementById('calFiltro').addEventListener('change', e=>{
+  if(e.target.id !== 'calEjercicio') return;
+  calFiltro = e.target.value || null;
+  calSel = null;
+  pintarCalendario();
+});
 document.getElementById('calGrid').addEventListener('click', e=>{
   const b = e.target.closest('.cal-d.hecho'); if(!b) return;
   calSel = calSel === b.dataset.f ? null : b.dataset.f;
