@@ -19,7 +19,8 @@ ins(`${ym(ant)}-10`, 2, 'gym', [it('Cuádriceps', 'Sentadilla')]);
 ins(`${esteMes}-01`, 2, 'gym', [it('Cuádriceps', 'Sentadilla'), it('Glúteo', 'Hip thrust')]);
 ins(`${esteMes}-02`, 1, 'gym', [it('Pecho', 'Press banca')]);
 ins(`${esteMes}-02`, 'null', 'casa', [it('Postura', 'Plancha')]);
-ins(`${esteMes}-03`, 2, 'gym', [it('Cuádriceps', 'Prensa')]);
+ins(`${esteMes}-03`, 2, 'gym', [it('Cuádriceps', 'Prensa'), it('Pantorrilla', 'Elevación de talones de pie')]);
+ins(`${ym(ant)}-12`, 2, 'gym', [it('Gemelo', 'Elevación de talones de pie')]);  // nombre viejo
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, serviceWorkers: 'block' });
@@ -85,6 +86,15 @@ ins(`${esteMes}-03`, 2, 'gym', [it('Cuádriceps', 'Prensa')]);
     const ancho = await page.evaluate(() => document.documentElement.scrollWidth);
     if (ancho > 390) throw new Error('ancho ' + ancho);
     await page.screenshot({ path: `${OUT}/calm3-ejercicio.png`, fullPage: true });
+  });
+  await paso('7b «Gemelo» (nombre viejo) cuenta como «Pantorrilla (gemelos)»', async () => {
+    await page.click('#calModos [data-modo="musculo"]'); await page.waitForTimeout(300);
+    const chips = await page.$$eval('.cal-chip', l => l.map(e => e.textContent.trim()));
+    if (chips.some(c => c.startsWith('Gemelo'))) throw new Error('sale «Gemelo» aparte: ' + chips.join('|'));
+    if (!chips.includes('Pantorrilla (gemelos)1')) throw new Error(chips.join('|'));
+    await page.click('.cal-chip[data-musculo="Pantorrilla"]'); await page.waitForTimeout(300);
+    const r = (await page.textContent('#calResumen')).replace(/\s+/g, ' ');
+    if (!r.includes('1vez este mes') || !r.includes('2veces en total')) throw new Error(r);
   });
   await paso('8 volver a «Todo»: como al principio', async () => {
     await page.click('#calModos [data-modo="todo"]'); await page.waitForTimeout(300);
