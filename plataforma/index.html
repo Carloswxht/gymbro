@@ -165,21 +165,10 @@ const TEXTO_ERROR = {
   LOGO_NO_VALIDO: 'Ese logo no vale: prueba con otra imagen (PNG o JPG).',
 };
 // v102 — Temas de la app de Gymbro (la misma lista que en index.html: si se
-// añade uno allí, añadirlo aquí). El primero es el de por defecto.
+// añade uno allí, añadirlo aquí). El primero es el de por defecto. v130: solo 3.
 const TEMAS = [
-  ['theme-dark','Original',['#0E1013','#FF8A3D','#33D17A','#4FA3FF']], ['theme-light','Blanco',['#FFFFFF','#FF6B1A','#16A34A','#2563EB']],
-  ['theme-neon','Neón',['#170526','#FF2E9A','#39FF14','#00E5FF']], ['theme-fire','Fuego',['#2B0D00','#FF5100','#FFC400','#FF0044']],
-  ['theme-rave','Rave Verde',['#0B140B','#39FF14','#FFE066','#FFFFFF']], ['theme-ironhack','Ironhack',['#1B0B3F','#6EFFC7','#FF2FA0','#7B3FE4']],
-  ['theme-cyberpink','Cyber Magenta',['#26082E','#E91E8C','#F2B84B','#29D6D6']], ['theme-aedia','IA Clara',['#F6F5FA','#3D1E96','#22C55E','#4F46E5']],
-  ['theme-developers','Oro Developer',['#08090C','#F2C230','#29B6D8','#FFFFFF']], ['theme-core','Cine Coral',['#170A06','#FF5E3A','#FFD8C7','#F5F5F5']],
-  ['theme-gol','Gol Azul',['#04102E','#E31C2B','#FFFFFF','#1B6FD1']], ['theme-tektag','Tektag Violeta',['#0B0713','#F4D03F','#A855F7','#FFFFFF']],
-  ['theme-skvot','Director Neón',['#100D12','#33FF6E','#FF2E9C','#F5F0E6']], ['theme-founderz','Marketing Fuego',['#0F2B2B','#E8442C','#F5A623','#FFFFFF']],
-  ['theme-ionos','Ionos Cian',['#0A1F4D','#17C9E8','#FFFFFF','#2E5AAC']], ['theme-ufvfilm','Cyberpunk Ámbar',['#140A08','#E8A33D','#29C4C4','#FFFFFF']],
-  ['theme-ebis','Ebis Teal',['#0B2530','#1ABC9C','#FFFFFF','#1B3A4B']], ['theme-tealorange','Teal & Naranja',['#0A1414','#FF7A30','#1F8A8A','#FFFFFF']],
-  ['theme-noir','Noir Rojo',['#0A0A0A','#E8102A','#FFFFFF','#8A8A8A']], ['theme-wes','Pastel Cine',['#F2E4D0','#F2A65A','#E88DA0','#6FA8A0']],
-  ['theme-bladerunner','Neón Blade',['#0D0221','#FF2EC4','#00E5FF','#FFB300']], ['theme-rank-recluta','Rango: Recluta',['#101214','#9CA3AF','#5C6B8A','#FFFFFF']],
-  ['theme-rank-soldado','Rango: Soldado',['#14150F','#CD7F32','#5A6B3D','#F0E6C8']], ['theme-rank-sargento','Rango: Sargento',['#0E1216','#C7CBD1','#4A7BA6','#FFFFFF']],
-  ['theme-rank-capitan','Rango: Capitán',['#0D0A05','#FFD700','#7A1F2B','#FFFFFF']], ['theme-rank-general','Rango: General',['#050912','#7DE2FF','#FFFFFF','#C7CBD1']],
+  ['theme-dark','Negro',['#0D0F12','#FF8A3D','#34D27B','#5AA9FF']], ['theme-light','Blanco',['#FFFFFF','#D9530A','#13853E','#1F5FD6']],
+  ['theme-azul','Azul noche',['#0B1524','#FFA24C','#3FD995','#7DC3FF']],
 ];
 const textoError = e => TEXTO_ERROR[e && e.message] || 'Ocurrió un error, inténtalo de nuevo.';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
